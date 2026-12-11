@@ -58,6 +58,8 @@ self.addEventListener('fetch', (event) => {
   if (request.method !== 'GET') return;
   const url = new URL(request.url);
   if (url.origin !== self.location.origin || !url.pathname.startsWith('/daymark/')) return;
+  // The documentation page is a separate static page, not the app shell.
+  if (url.pathname.startsWith('/daymark/documentation/')) return;
 
   if (request.mode === 'navigate') {
     event.respondWith(

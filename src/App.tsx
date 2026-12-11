@@ -1,4 +1,5 @@
 import {
+  BookOpen,
   CircleAlert,
   CalendarDays,
   CalendarRange,
@@ -312,7 +313,10 @@ export default function App() {
 
       <footer className="app-footer">
         <span>{sync.user ? <Cloud aria-hidden="true" /> : <HardDrive aria-hidden="true" />} Local-first{sync.user ? ' + private sync' : ' storage'}</span>
-        <button type="button" onClick={() => navigate('profile')}><Settings2 aria-hidden="true" /> Data + settings</button>
+        <div className="footer-links">
+          <a href={`${import.meta.env.BASE_URL}documentation/`}><BookOpen aria-hidden="true" /> Docs</a>
+          <button type="button" onClick={() => navigate('profile')}><Settings2 aria-hidden="true" /> Data + settings</button>
+        </div>
       </footer>
 
       <nav className="mobile-nav" aria-label="Daymark views">

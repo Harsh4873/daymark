@@ -1469,6 +1469,25 @@ main {
   color: var(--green);
 }
 
+.footer-links {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+}
+
+.app-footer a {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--text-soft);
+  text-decoration: none;
+}
+
+.app-footer a:hover,
+.app-footer a:focus-visible {
+  color: var(--green);
+}
+
 .app-footer svg {
   width: 14px;
   height: 14px;
