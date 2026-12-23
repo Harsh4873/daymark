@@ -1,4 +1,3 @@
-import { Layers3 } from 'lucide-react';
 import {
   addMonths,
   daysBetween,
@@ -87,7 +86,6 @@ export function MonthView({ state, habits, date, setDate, openDay }: MonthViewPr
     <div className="view-shell review-view month-view" {...swipe}>
       <ViewHeader
         title="Month"
-        sub={`${activeDays} active of ${actualDays.length} elapsed days, ${totalLogs} check-ins`}
       >
         <DateSwitcher
           compact
@@ -100,16 +98,16 @@ export function MonthView({ state, habits, date, setDate, openDay }: MonthViewPr
       </ViewHeader>
 
       <section className="metric-grid metric-grid-four" aria-label="Monthly summary">
-        <MetricCard label="Month score" value={`${Math.round(monthScore * 100)}%`} detail="average normalized day" accent />
-        <MetricCard label="Active days" value={activeDays} detail={`of ${actualDays.length} elapsed days`} />
-        <MetricCard label="Perfect days" value={perfectDays} detail="every scheduled goal met" />
-        <MetricCard label="Check-ins" value={totalLogs} detail="individual habit entries" />
+        <MetricCard label="Average day" value={`${Math.round(monthScore * 100)}%`} detail="of that day’s goals" accent />
+        <MetricCard label="Active days" value={activeDays} detail={`of ${actualDays.length} so far`} />
+        <MetricCard label="Perfect days" value={perfectDays} detail="every goal met" />
+        <MetricCard label="Check-ins" value={totalLogs} detail="this month" />
       </section>
 
       <div className="month-layout">
         <section className="panel month-calendar-panel">
           <div className="panel-heading compact">
-            <div><span>Day scores</span><h2>{formatMonthYear(date)}</h2></div>
+            <h2>{formatMonthYear(date)}</h2>
           </div>
 
           <div className="month-week-labels" aria-hidden="true">
@@ -120,6 +118,7 @@ export function MonthView({ state, habits, date, setDate, openDay }: MonthViewPr
               const outside = day.getMonth() !== date.getMonth();
               const future = isAfterDate(day, new Date());
               const snapshot = getDaySnapshot(state, day, visibleHabits);
+              const started = visibleHabits.some((habit) => habit.startDate <= toDateKey(day));
               const level = future || snapshot.scheduled === 0 ? 0 : getIntensityLevel(snapshot.score);
               const loggedHabits = visibleHabits.filter((habit) => hasVisibleEntry(getEntry(state, habit.id, day))).slice(0, 4);
               const label = future
@@ -135,7 +134,7 @@ export function MonthView({ state, habits, date, setDate, openDay }: MonthViewPr
                   aria-label={label}
                 >
                   <span className="month-day-number">{day.getDate()}</span>
-                  <span className="month-day-score">{future ? '' : snapshot.scheduled ? `${Math.round(snapshot.score * 100)}%` : 'rest'}</span>
+                  <span className="month-day-score">{future ? '' : snapshot.scheduled ? `${Math.round(snapshot.score * 100)}%` : started ? 'rest' : ''}</span>
                   <span className="month-day-dots" aria-hidden="true">
                     {loggedHabits.map((habit) => <i key={habit.id} style={{ background: themeHabitColor(habit.color) }} />)}
                   </span>
@@ -148,12 +147,11 @@ export function MonthView({ state, habits, date, setDate, openDay }: MonthViewPr
         <aside className="month-side-stack">
           <section className="panel category-panel">
             <div className="panel-heading compact">
-              <div><span>Categories</span><h2>Category balance</h2></div>
-              <Layers3 aria-hidden="true" />
+              <h2>By category</h2>
             </div>
             <div className="category-list">
               {categoryRows.length === 0 ? (
-                <p className="no-day-entries">No habits in this month.</p>
+                <p className="no-day-entries">No habits that month.</p>
               ) : categoryRows.map((row) => (
                 <div className="category-row" key={row.category}>
                   <div><span><i style={{ background: row.color }} />{row.category}</span><strong>{Math.round(row.value * 100)}%</strong></div>
@@ -169,23 +167,23 @@ export function MonthView({ state, habits, date, setDate, openDay }: MonthViewPr
 
       <section className="panel habit-month-panel">
         <div className="panel-heading compact">
-          <div><span>Goal review</span><h2>Habit by habit</h2></div>
+          <h2>By habit</h2>
         </div>
         <div className="habit-month-list">
           {visibleHabits.length === 0 ? (
-            <p className="no-day-entries">No habits in this month.</p>
+            <p className="no-day-entries">No habits that month.</p>
           ) : visibleHabits.map((habit) => {
             const result = getMonthHabitResult(habit, actualDays, state);
             return (
               <article key={habit.id} style={habitStyle(habit)}>
                 <HabitBadge habit={habit} />
                 <div className="habit-month-copy">
-                  <span><strong>{habit.name}</strong><small>{habit.category}, {habit.period} goal</small></span>
+                  <span><strong>{habit.name}</strong><small>{habit.category}, {{ day: 'daily', week: 'weekly', month: 'monthly' }[habit.period]} goal</small></span>
                   <ProgressBar value={result.ratio} color={habit.color} label={`${habit.name} monthly goal completion`} />
                 </div>
                 <div className="habit-month-value">
                   <strong>{Math.round(result.ratio * 100)}%</strong>
-                  <small>{result.complete}/{result.periods} periods met</small>
+                  <small>{result.complete} of {result.periods} {habit.period}{result.periods === 1 ? '' : 's'}</small>
                 </div>
               </article>
             );

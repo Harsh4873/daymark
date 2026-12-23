@@ -2,453 +2,79 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cut">
-<title>Daymark · Documentation</title>
-<meta name="description" content="A private, local-first habit tracker with daily check-ins, weekly, monthly and year reviews, and quiet sync between phone and laptop.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Help - Daymark</title>
+<meta name="description" content="How goals, streaks, skips and backups work in Daymark.">
 <meta name="color-scheme" content="light dark">
-<meta name="robots" content="noindex,nofollow">
+<link rel="icon" href="/daymark/favicon.svg">
 <style>
-/* harsh.bet docs kit v1. One self-contained page per app; edit --accent per app. */
-:root{
-  --accent:#4a7a12;--accent-ink:var(--accent);
-  --bg:#f7f7f5;--panel:#ffffff;--panel-2:#f1f1ee;--ink:#17181b;--ink-2:#4a4d55;--ink-3:#7a7e88;
-  --line:#e3e3df;--code:#f3f2ee;--shadow:0 1px 2px rgba(0,0,0,.04),0 8px 24px rgba(0,0,0,.05);
-  --soft:color-mix(in oklab,var(--accent) 12%,transparent);
-  --soft-2:color-mix(in oklab,var(--accent) 22%,transparent);
-  --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
-  --sans:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
-  --r:14px;
-}
-@media (prefers-color-scheme:dark){:root{--accent-ink:color-mix(in oklab,var(--accent) 50%,#fff);
-  --bg:#0e0f12;--panel:#16181d;--panel-2:#1c1f25;--ink:#eceef2;--ink-2:#b7bcc6;--ink-3:#868c98;
-  --line:#272b33;--code:#1b1e24;--shadow:0 1px 2px rgba(0,0,0,.3),0 8px 24px rgba(0,0,0,.25);
-}}
+:root{--bg:#fafafa;--text:#1a1c1e;--soft:#555b61;--line:#dfe2e5;--accent:#426f0b}
+@media (prefers-color-scheme:dark){:root{--bg:#131416;--text:#eceef0;--soft:#a9b0b7;--line:#2e3236;--accent:#b8f35b}}
 *{box-sizing:border-box}
-html{scroll-behavior:smooth;-webkit-text-size-adjust:100%}
-@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 var(--sans);overflow-x:hidden}
-a{color:var(--accent-ink);text-underline-offset:2px}
-a:hover{text-decoration-thickness:2px}
-:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:4px}
-.skip{position:absolute;left:-999px}.skip:focus{left:12px;top:12px;z-index:9;background:var(--panel);padding:8px 12px}
-
-/* top bar */
-.bar{position:sticky;top:0;z-index:5;backdrop-filter:saturate(1.4) blur(10px);-webkit-backdrop-filter:saturate(1.4) blur(10px);
-  background:color-mix(in oklab,var(--bg) 82%,transparent);border-bottom:1px solid var(--line);padding-top:env(safe-area-inset-top)}
-.bar-in{max-width:1180px;margin:0 auto;display:flex;align-items:center;gap:12px;padding:10px 20px}
-.brand{display:flex;align-items:center;gap:10px;font-weight:650;color:var(--ink);text-decoration:none;min-width:0}
-.dot{width:22px;height:22px;border-radius:7px;background:var(--accent);box-shadow:inset 0 0 0 1px rgba(255,255,255,.25);flex:none}
-.brand small{color:var(--ink-3);font-weight:500}
-.bar .sp{flex:1}
-.btn{display:inline-flex;align-items:center;gap:6px;padding:7px 12px;border-radius:999px;border:1px solid var(--line);
-  background:var(--panel);color:var(--ink);text-decoration:none;font-size:14px;font-weight:550;white-space:nowrap}
-.btn:hover{border-color:var(--accent-ink)}
-.btn.primary{background:var(--accent);border-color:var(--accent-ink);color:#fff}
-
-/* hero */
-.hero{max-width:1180px;margin:0 auto;padding:44px 20px 8px}
-.eyebrow{display:inline-flex;gap:8px;align-items:center;font:600 12px/1 var(--sans);letter-spacing:.08em;text-transform:uppercase;
-  color:var(--accent-ink);background:var(--soft);padding:7px 10px;border-radius:999px}
-.hero h1{font-size:clamp(32px,6vw,54px);line-height:1.05;letter-spacing:-.02em;margin:16px 0 10px}
-.hero p.lede{font-size:clamp(17px,2.2vw,20px);color:var(--ink-2);max-width:760px;margin:0}
-.meta{display:flex;flex-wrap:wrap;gap:8px;margin-top:18px}
-.chip{font-size:13px;padding:5px 10px;border-radius:999px;background:var(--panel);border:1px solid var(--line);color:var(--ink-2)}
-
-/* layout */
-.wrap{max-width:1180px;margin:0 auto;padding:24px 20px 80px;display:grid;grid-template-columns:220px minmax(0,1fr);gap:48px}
-nav.toc{position:sticky;top:76px;align-self:start;max-height:calc(100vh - 96px);overflow:auto;font-size:14px}
-nav.toc b{display:block;font-size:12px;text-transform:uppercase;letter-spacing:.08em;color:var(--ink-3);margin-bottom:8px}
-nav.toc a{display:block;padding:6px 10px;border-left:2px solid var(--line);color:var(--ink-2);text-decoration:none}
-nav.toc a.on{color:var(--ink);border-left-color:var(--accent-ink);background:var(--soft);border-radius:0 8px 8px 0}
-nav.toc details summary{display:none}
-main{min-width:0}
-section{scroll-margin-top:80px;padding-top:8px;margin-bottom:56px}
-h2{font-size:clamp(24px,3.2vw,30px);letter-spacing:-.01em;margin:0 0 6px;display:flex;align-items:center;gap:10px}
-h2 .n{font:600 13px/1 var(--mono);color:var(--accent-ink);background:var(--soft);padding:6px 8px;border-radius:8px}
-h3{font-size:19px;margin:28px 0 8px}
-h4{font-size:15px;margin:18px 0 6px;color:var(--ink-2);text-transform:uppercase;letter-spacing:.06em}
-.sub{color:var(--ink-2);margin:0 0 18px}
-p,li{color:var(--ink)}
-ul,ol{padding-left:22px}
-li+li{margin-top:4px}
-hr{border:0;border-top:1px solid var(--line);margin:28px 0}
-
-/* cards */
-.grid{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));margin:18px 0}
-.card{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:16px 16px 14px;box-shadow:var(--shadow)}
-.card h4{margin:0 0 6px;text-transform:none;letter-spacing:0;font-size:16px;color:var(--ink)}
-.card p{margin:0;color:var(--ink-2);font-size:15px}
-.card .ico{width:34px;height:34px;border-radius:10px;display:grid;place-items:center;background:var(--soft);color:var(--accent-ink);margin-bottom:10px;font-size:18px}
-.stat{font:700 clamp(24px,3vw,30px)/1.1 var(--sans);letter-spacing:-.02em}
-.stat+small{color:var(--ink-3);font-size:13px}
-
-/* flow diagram */
-.flow{display:flex;align-items:stretch;gap:0;margin:20px 0;overflow-x:auto;padding-bottom:4px}
-.flow .step{flex:1 1 0;min-width:150px;background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:14px;position:relative}
-.flow .step b{display:block;font-size:15px}
-.flow .step span{display:block;color:var(--ink-2);font-size:13.5px;margin-top:4px}
-.flow .step .k{font:600 11px/1 var(--mono);color:var(--accent-ink);text-transform:uppercase;letter-spacing:.08em;margin-bottom:8px;display:block}
-.flow .arrow{flex:0 0 28px;display:grid;place-items:center;color:var(--ink-3)}
-.flow .arrow::before{content:"→";font-size:20px}
-@media (max-width:760px){.flow{flex-direction:column}.flow .arrow{flex-basis:26px}.flow .arrow::before{content:"↓"}}
-
-/* callouts */
-.note{border:1px solid var(--soft-2);background:var(--soft);border-radius:var(--r);padding:14px 16px;margin:18px 0}
-.note.warn{border-color:color-mix(in oklab,#d97706 40%,transparent);background:color-mix(in oklab,#d97706 10%,transparent)}
-.note b:first-child{display:block;margin-bottom:2px}
-.note p{margin:4px 0 0}
-
-/* math */
-.eq{background:var(--panel);border:1px solid var(--line);border-left:3px solid var(--accent);border-radius:10px;padding:14px 16px;margin:14px 0;overflow-x:auto}
-.eq math{font-size:1.15em}
-.eq .cap{display:block;font-size:13px;color:var(--ink-3);margin-top:8px}
-math{font-family:"STIX Two Math","Cambria Math","Latin Modern Math",serif}
-
-/* tables */
-.tbl{overflow-x:auto;border:1px solid var(--line);border-radius:var(--r);margin:16px 0;background:var(--panel)}
-table{border-collapse:collapse;width:100%;font-size:14.5px}
-th,td{text-align:left;padding:10px 12px;border-bottom:1px solid var(--line);vertical-align:top}
-th{font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:var(--ink-3);background:var(--panel-2)}
-tr:last-child td{border-bottom:0}
-td code,li code,p code{font:13.5px var(--mono);background:var(--code);padding:1px 5px;border-radius:5px;word-break:break-word}
-pre{background:var(--code);border:1px solid var(--line);border-radius:10px;padding:14px;overflow-x:auto;font:13px/1.55 var(--mono)}
-
-/* key-value + tags */
-dl.kv{display:grid;grid-template-columns:max-content 1fr;gap:6px 18px;margin:14px 0}
-dl.kv dt{font-weight:600}
-dl.kv dd{margin:0;color:var(--ink-2)}
-@media (max-width:560px){dl.kv{grid-template-columns:1fr}dl.kv dd{margin-bottom:8px}}
-.tag{display:inline-block;font:600 12px/1 var(--sans);padding:5px 8px;border-radius:6px;background:var(--panel-2);border:1px solid var(--line);color:var(--ink-2);margin:2px 4px 2px 0}
-.tag.a{background:var(--soft);border-color:var(--soft-2);color:var(--accent-ink)}
-
-/* numbered steps */
-ol.steps{list-style:none;padding:0;counter-reset:s;margin:16px 0}
-ol.steps>li{counter-increment:s;position:relative;padding:2px 0 14px 44px;margin:0}
-ol.steps>li::before{content:counter(s);position:absolute;left:0;top:0;width:28px;height:28px;border-radius:50%;background:var(--soft);color:var(--accent-ink);font:700 13px/28px var(--sans);text-align:center}
-ol.steps>li::after{content:"";position:absolute;left:13.5px;top:32px;bottom:2px;width:1px;background:var(--line)}
-ol.steps>li:last-child::after{display:none}
-
-/* faq */
-details.faq{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px 16px;margin:10px 0}
-details.faq summary{cursor:pointer;font-weight:600;list-style:none}
-details.faq summary::-webkit-details-marker{display:none}
-details.faq summary::after{content:"+";float:right;color:var(--ink-3)}
-details.faq[open] summary::after{content:"–"}
-figure{margin:18px 0}
-figure svg{max-width:100%;height:auto;display:block}
-figcaption{font-size:13px;color:var(--ink-3);margin-top:6px}
-
-footer{border-top:1px solid var(--line);color:var(--ink-3);font-size:14px}
-footer .in{max-width:1180px;margin:0 auto;padding:24px 20px calc(32px + env(safe-area-inset-bottom));display:flex;flex-wrap:wrap;gap:10px 22px;align-items:center}
-
-/* phone */
-@media (max-width:900px){
-  .wrap{grid-template-columns:1fr;gap:12px;padding-top:12px}
-  nav.toc{position:static;max-height:none}
-  nav.toc details{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:10px 14px}
-  nav.toc details summary{display:block;cursor:pointer;font-weight:600}
-  nav.toc b{display:none}
-  nav.toc details[open] summary{margin-bottom:8px}
-  .hero{padding-top:28px}
-  .brand small{display:none}
-}
-@media print{.bar,nav.toc{display:none}.wrap{display:block}body{background:#fff}}
+body{margin:0;background:var(--bg);color:var(--text);font:16px/1.6 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+main,header,footer{max-width:680px;margin:0 auto;padding:0 20px}
+header{display:flex;align-items:center;justify-content:space-between;gap:16px;padding-top:18px;padding-bottom:18px}
+header a{min-height:44px;display:inline-flex;align-items:center}
+a{color:var(--accent)}
+h1{margin:20px 0 8px;font-size:32px;line-height:1.2}
+h2{margin:36px 0 8px;font-size:20px;line-height:1.3}
+p{margin:0 0 12px}
+.intro{color:var(--soft);font-size:17px}
+ul{margin:0 0 12px;padding-left:22px}
+li{margin:0 0 6px}
+footer{margin-top:44px;padding-top:18px;padding-bottom:40px;border-top:1px solid var(--line);color:var(--soft);font-size:15px}
 </style>
 </head>
 <body>
-<a class="skip" href="#content">Skip to content</a>
-<header class="bar"><div class="bar-in">
-  <a class="brand" href="../"><span class="dot" aria-hidden="true"></span>Daymark <small>Documentation</small></a>
-  <span class="sp"></span>
-  <a class="btn primary" href="../">Open Daymark</a>
-</div></header>
-
-<div class="hero">
-  <span class="eyebrow">Documentation</span>
-  <h1>Daymark</h1>
-  <p class="lede">A private, local-first habit tracker with daily check-ins, weekly, monthly and year reviews, and quiet sync between phone and laptop.</p>
-  <div class="meta"><span class="chip">harsh.bet/daymark</span><span class="chip">Updated December 11, 2026</span></div>
-</div>
-
-<div class="wrap">
-  <nav class="toc" aria-label="On this page"><details open><summary>Contents</summary><b>On this page</b>
-    <!-- TOC links are filled in by the script below from the section headings -->
-  </details></nav>
-  <main id="content">
-    <section id="overview">
-      <h2>Overview</h2>
-      <p class="sub">Daymark keeps a quiet record of showing up. You define habits once, tick them off in a few taps each day, and read the pattern back by week, month and year.</p>
-      <div class="grid">
-        <div class="card"><div class="ico" aria-hidden="true">✅</div><h4>One-tap check-ins</h4><p>Today's habits grouped by morning, anytime and evening. Done items fold away into a collapsing group.</p></div>
-        <div class="card"><div class="ico" aria-hidden="true">📏</div><h4>Real measurements</h4><p>Checks, counts, minutes, glasses or kilometres, with "at least" goals and "stay under" caps.</p></div>
-        <div class="card"><div class="ico" aria-hidden="true">🗓</div><h4>Flexible rhythms</h4><p>Every day, weekdays, chosen days, every N days or weeks, or a total per week or per month.</p></div>
-        <div class="card"><div class="ico" aria-hidden="true">📈</div><h4>Honest scores</h4><p>Period-aware streaks, consistency, a smoothed strength score and a year heatmap. Skips never count against you.</p></div>
-        <div class="card"><div class="ico" aria-hidden="true">📴</div><h4>Local first</h4><p>Everything is saved in the browser before anything else happens, so it opens instantly and works offline.</p></div>
-        <div class="card"><div class="ico" aria-hidden="true">🔄</div><h4>Private sync</h4><p>After one Google sign-in, the owner's phone and laptop stay aligned through a private Firestore vault.</p></div>
-      </div>
-      <div class="grid">
-        <div class="card"><div class="stat">5</div><small>views: Daily, Weekly, Monthly, Year, Profile</small></div>
-        <div class="card"><div class="stat">5</div><small>measurement types</small></div>
-        <div class="card"><div class="stat">13</div><small>periods for strength to halve after misses</small></div>
-        <div class="card"><div class="stat">53</div><small>weeks in the rolling year heatmap</small></div>
-      </div>
-    </section>
-
-    <section id="use">
-      <h2>How to use it</h2>
-      <p class="sub">A new install opens on an empty Daily view. The fastest start is a template on the Profile page.</p>
-      <ol class="steps">
-        <li><b>Add habits.</b> Open <b>Profile</b> and tap a <b>Quick start</b> (Meditate, Hydrate, Push-ups, Sleep, Call family, Social media), or <b>Add custom</b> to build your own.</li>
-        <li><b>Check in.</b> On <b>Daily</b>, tap the round button on a habit to tick it, or tap <b>+</b> to add one increment (for example +5 min). Open a row for a stepper, a typed amount, a note, or <b>Skip</b>.</li>
-        <li><b>Review.</b> Use <b>Weekly</b>, <b>Monthly</b> and <b>Year</b> to see how the days added up. Tap a day to jump to it; tap a habit for its detail page.</li>
-        <li><b>Sync (optional).</b> In <b>Profile → Phone + laptop</b>, sign in with Google. From then on both devices update on their own.</li>
-        <li><b>Back up now and then.</b> <b>Profile → Backup &amp; restore</b> downloads a JSON file you can import later, or a CSV for spreadsheets.</li>
-      </ol>
-      <table class="tbl">
-        <thead><tr><th>Gesture or key</th><th>Where</th><th>What it does</th></tr></thead>
-        <tbody>
-          <tr><td>Swipe left / right</td><td>Daily, Weekly, Monthly, Year</td><td>Next / previous period. A swipe needs at least 56 px of horizontal travel and must be clearly more sideways than up-and-down. You cannot move past the current period.</td></tr>
-          <tr><td>Arrow keys, Enter</td><td>Year heatmap</td><td>Move between day cells and open the selected day</td></tr>
-          <tr><td>Bottom bar</td><td>Phones</td><td>Day · Week · Month · Year · Profile</td></tr>
-          <tr><td>Address hash</td><td>Anywhere</td><td><code>#daily</code>, <code>#weekly</code>, <code>#monthly</code>, <code>#year</code>, <code>#profile</code> link straight to a view</td></tr>
-        </tbody>
-      </table>
-      <div class="note"><b>Install it</b><p>Daymark is a progressive web app. Add it to the home screen and it opens full screen, works offline, and (where the browser supports it) shows a badge on the icon with the number of habits still due today.</p></div>
-    </section>
-
-    <section id="habits">
-      <h2>Habits and goals</h2>
-      <p class="sub">Every habit is a name, a look (one of 14 icons and 8 colors), a category, and a goal made of a measurement, a direction, a target and a rhythm.</p>
-      <table class="tbl">
-        <thead><tr><th>Measurement</th><th>Default target</th><th>Default unit</th><th>Default increment</th></tr></thead>
-        <tbody>
-          <tr><td>Check</td><td>1</td><td>times</td><td>1</td></tr>
-          <tr><td>Count</td><td>20</td><td>reps</td><td>1</td></tr>
-          <tr><td>Duration</td><td>20</td><td>min</td><td>5</td></tr>
-          <tr><td>Quantity</td><td>8</td><td>glasses</td><td>1</td></tr>
-          <tr><td>Distance</td><td>5</td><td>km</td><td>1</td></tr>
-        </tbody>
-      </table>
-      <dl class="kv">
-        <dt>Direction</dt><dd><span class="tag a">Reach at least</span> the target, or <span class="tag">stay at or below</span> it (a cap, such as screen time).</dd>
-        <dt>Period</dt><dd>Per day, per week or per month. Weekly and monthly goals are totals you can reach on any days.</dd>
-        <dt>Schedule</dt><dd>For daily goals only: every day, weekdays, custom days, or an interval of every N days or every N weeks counted from the start date.</dd>
-        <dt>Best time</dt><dd>Morning, anytime or evening. It decides which group the habit sits in on Daily.</dd>
-        <dt>Increment</dt><dd>The step for the quick-add button and the stepper.</dd>
-        <dt>Category</dt><dd>Free text, with suggestions: Movement, Mind, Health, Craft, Relationships, Recovery.</dd>
-      </dl>
-      <div class="note warn"><b>Goals lock once there is history</b><p>When a habit already has entries, its goal structure (measurement, direction, period, target, unit, increment), start date and cadence are locked so old entries keep their meaning. To change the scale, archive the habit and create a new one. Name, look, category and best time stay editable.</p></div>
-      <p><b>Archive</b> takes a habit out of every view from today and adds a pause range; its history stays intact in the Archive list. <b>Restore</b> closes the pause, and the habit is available again from that day. Paused days are never scheduled, so they don't count against streaks or scores. Habits can also be reordered in the library.</p>
-    </section>
-
-    <section id="views">
-      <h2>The views</h2>
-      <p class="sub">Each review answers a different question, from "what's left today?" to "what did this year look like?".</p>
-      <div class="grid">
-        <div class="card"><h4>Daily</h4><p>A ring with the day's score, a week strip, and habits grouped by time of day. Weekly and monthly goals not yet logged today sit in <b>When you can</b>. Finished habits fold into <b>Done</b>. Completing one gives a short 12 ms vibration where supported.</p></div>
-        <div class="card"><h4>Weekly</h4><p>A habit-by-day matrix (per-habit cards on phones), the week score against last week, and the best and weakest day.</p></div>
-        <div class="card"><h4>Monthly</h4><p>Month score, active days, perfect days, total check-ins and a category balance.</p></div>
-        <div class="card"><h4>Year</h4><p>A rolling 53-week heatmap on wide screens, or one row of 31 slots per month on phones, so the year fits without sideways scrolling. Filter by all habits, a category or one habit.</p></div>
-        <div class="card"><h4>Habit detail</h4><p>Strength score and its change over 30 days, current and best streak, the next milestone, a year heatmap for that habit, a weekday pattern and recent notes.</p></div>
-        <div class="card"><h4>Profile</h4><p>Sync, settings (name, week start, theme), quick starts, the habit library, the archive, and backup tools.</p></div>
-      </div>
-      <p>Daymark watches the local date: at midnight, and whenever the app regains focus or becomes visible (checked at least once a minute), Daily moves to the new day on its own.</p>
-    </section>
-
-    <section id="math">
-      <h2>How scores are worked out</h2>
-      <p class="sub">All numbers come from one place in the code. Every score is a ratio between 0 and 1, shown as a percent.</p>
-      <h3>Period progress</h3>
-      <p>For each habit and period (a day, a week or a month), Daymark adds up the logged values <i>v</i> and compares them with the target <i>T</i>.</p>
-      <div class="eq">
-        <math display="block"><mrow><msub><mi>r</mi><mtext>at least</mtext></msub><mo>=</mo><mi>clamp</mi><mo>(</mo><mfrac><mi>v</mi><mi>T</mi></mfrac><mo>)</mo><mspace width="2em"/><msub><mi>r</mi><mtext>at most</mtext></msub><mo>=</mo><mrow><mo>{</mo><mtable><mtr><mtd><mn>1</mn></mtd><mtd><mtext>if </mtext><mi>v</mi><mo>≤</mo><mi>T</mi></mtd></mtr><mtr><mtd><mi>clamp</mi><mo>(</mo><mfrac><mi>T</mi><mi>v</mi></mfrac><mo>)</mo></mtd><mtd><mtext>if </mtext><mi>v</mi><mo>&gt;</mo><mi>T</mi></mtd></mtr></mtable></mrow></mrow></math>
-        <div class="cap">clamp keeps the result between 0 and 1. A cap with nothing logged scores 0.</div>
-      </div>
-      <ul>
-        <li>A weekly or monthly <b>check</b> target is capped at the number of days the habit can actually occur in that period, so "31 times a month" still finishes in a 30-day month.</li>
-        <li>A "stay under" goal for a week or month only counts as <b>complete</b> once that period has ended.</li>
-        <li>A <b>skip</b> on a daily goal removes that day. On a weekly or monthly goal a skip does not waive the period, and any amount logged that day still counts.</li>
-      </ul>
-      <h3>Day score</h3>
-      <p>The ring on Daily and each heatmap cell use the day score: the average ratio across habits that count that day.</p>
-      <div class="eq">
-        <math display="block"><mrow><msub><mi>S</mi><mtext>day</mtext></msub><mo>=</mo><mfrac><mn>1</mn><mi>n</mi></mfrac><munderover><mo>∑</mo><mrow><mi>h</mi><mo>=</mo><mn>1</mn></mrow><mi>n</mi></munderover><msub><mi>r</mi><mi>h</mi></msub></mrow></math>
-        <div class="cap">n = scheduled habits that day, minus skips. Weekly and monthly goals join only on days you log them, or when a cap is already exceeded.</div>
-      </div>
-      <p>A daily goal contributes <i>v</i>/<i>T</i>. A logged flexible check contributes 1, and a flexible amount contributes <i>v</i> divided by its increment, so one quick-add fills that day. The week and month scores average the day scores of elapsed days that had something scheduled; a <b>perfect day</b> is one with a score of at least 0.999.</p>
-      <h3>Streaks and consistency</h3>
-      <p>Streaks run over the habit's own periods (days, weeks or months), not calendar days. Skipped periods are passed over without breaking or extending a streak, and the current period does not break a streak while it is still open. Weeks and months only count when the habit was active for the whole period. <b>Consistency</b> is the average period ratio across those periods, leaving out the open current period until it has an entry.</p>
-      <h3>Strength</h3>
-      <p>Strength, adapted from Loop Habit Tracker, is an exponentially smoothed score. Each finished period nudges it towards that period's ratio, so a miss fades strength gradually instead of resetting it.</p>
-      <div class="eq">
-        <math display="block"><mrow><msub><mi>s</mi><mi>k</mi></msub><mo>=</mo><msub><mi>s</mi><mrow><mi>k</mi><mo>−</mo><mn>1</mn></mrow></msub><mo>·</mo><mi>m</mi><mo>+</mo><mi>clamp</mi><mo>(</mo><msub><mi>r</mi><mi>k</mi></msub><mo>)</mo><mo>·</mo><mo>(</mo><mn>1</mn><mo>−</mo><mi>m</mi><mo>)</mo><mo>,</mo><mspace width="1em"/><mi>m</mi><mo>=</mo><msup><mn>0.5</mn><mrow><mn>1</mn><mo>/</mo><mn>13</mn></mrow></msup><mo>≈</mo><mn>0.948</mn></mrow></math>
-        <div class="cap">Starting from s = 0. About half the strength is lost after 13 missed periods in a row. Skipped periods and an open period with no entry leave it unchanged.</div>
-      </div>
-      <p>Streak milestones are marked at <span class="tag">7</span> <span class="tag">14</span> <span class="tag">30</span> <span class="tag">60</span> <span class="tag">100</span> <span class="tag">180</span> <span class="tag">365</span> periods.</p>
-      <h3>Heatmap shades</h3>
-      <table class="tbl">
-        <thead><tr><th>Level</th><th>Day score</th></tr></thead>
-        <tbody>
-          <tr><td>0</td><td>0, or nothing scheduled</td></tr>
-          <tr><td>1</td><td>below 40%</td></tr>
-          <tr><td>2</td><td>40% to below 70%</td></tr>
-          <tr><td>3</td><td>70% to below 100%</td></tr>
-          <tr><td>4</td><td>100%</td></tr>
-        </tbody>
-      </table>
-    </section>
-
-    <section id="storage">
-      <h2>Storage on the device</h2>
-      <p class="sub">The browser copy is always the first place a change lands. The cloud is a second copy, not the source of truth.</p>
-      <div class="flow" aria-label="Save flow">
-        <div class="step"><span class="k">1 · Edit</span><b>State updates</b><span>The screen changes at once</span></div>
-        <div class="arrow" aria-hidden="true"></div>
-        <div class="step"><span class="k">2 · Mirror</span><b>localStorage</b><span>Written straight away in a versioned envelope</span></div>
-        <div class="arrow" aria-hidden="true"></div>
-        <div class="step"><span class="k">3 · Database</span><b>IndexedDB</b><span>Written 180 ms later</span></div>
-        <div class="arrow" aria-hidden="true"></div>
-        <div class="step"><span class="k">4 · Sync</span><b>Cloud (if signed in)</b><span>Only the changed habits and entries</span></div>
-      </div>
-      <table class="tbl">
-        <thead><tr><th>Where</th><th>Key</th><th>Holds</th></tr></thead>
-        <tbody>
-          <tr><td>localStorage</td><td><code>daymark-tracker-state-v2</code></td><td><code>{ storageFormat: 'daymark-v2', savedAt, state }</code></td></tr>
-          <tr><td>localStorage</td><td><code>daymark-tracker-state-v1</code></td><td>Older format, still read and then replaced</td></tr>
-          <tr><td>IndexedDB</td><td><code>daymark-tracker</code> → <code>tracker-state</code> → <code>current</code></td><td>The same envelope</td></tr>
-          <tr><td>localStorage</td><td><code>daymark-recovery-…</code></td><td>A copy of any stored record that could not be read</td></tr>
-          <tr><td>localStorage</td><td><code>daymark-theme</code></td><td>Theme hint applied before the first paint</td></tr>
-          <tr><td>Cache Storage</td><td><code>daymark-shell-v2</code></td><td>Offline app shell and built assets</td></tr>
-        </tbody>
-      </table>
-      <p>On start, Daymark reads both copies and uses whichever has the newer <code>savedAt</code>. A damaged copy is kept under a recovery key, never deleted. If one store is unavailable (private browsing, full storage) the other carries on and the app shows a warning. Saving a habit asks the browser to make storage persistent so it is less likely to be cleared.</p>
-      <p>The state itself holds a profile (display name, week start, theme), the list of habits, and entries keyed by date and habit. Each entry has a value, an optional note, a skipped flag and an <code>updatedAt</code> time.</p>
-    </section>
-
-    <section id="sync">
-      <h2>Sync between devices</h2>
-      <p class="sub">Sync is for the owner only. It is automatic after one sign-in and keeps working through offline stretches.</p>
-      <div class="flow" aria-label="Sign-in flow">
-        <div class="step"><span class="k">1 · Google</span><b>Sign in</b><span>A popup, or a full-page redirect on devices that need it. Needs a connection once.</span></div>
-        <div class="arrow" aria-hidden="true"></div>
-        <div class="step"><span class="k">2 · Check</span><b>Verified Google account</b><span>Email must be verified</span></div>
-        <div class="arrow" aria-hidden="true"></div>
-        <div class="step"><span class="k">3 · Vault</span><b>Membership lookup</b><span>The account must belong to the owner's private vault</span></div>
-        <div class="arrow" aria-hidden="true"></div>
-        <div class="step"><span class="k">4 · Align</span><b>Merge and listen</b><span>Local and cloud records are reconciled, then kept in step</span></div>
-      </div>
-      <p>Any other account fails closed and is signed out. In the cloud, each habit and each day's entry is its own document under the vault, so two devices logging different habits never overwrite each other. Writes go out in batches of up to 450 documents, or in a single batch when everything fits within 500.</p>
-      <dl class="kv">
-        <dt>Newer edit wins</dt><dd>Each habit, entry and the profile carry an <code>updatedAt</code>. The newer one wins; exact ties are settled by comparing a canonical form so both devices pick the same result.</dd>
-        <dt>Generations</dt><dd>A reset or a JSON import starts a new generation. Documents from the old generation are ignored, so a replacement reaches every device cleanly instead of being merged back.</dd>
-        <dt>Offline</dt><dd>Check-ins keep saving locally and are sent once the connection returns.</dd>
-        <dt>Sign out</dt><dd>Waits for pending writes, signs out, then removes Daymark's local copy and the cloud cache from that device.</dd>
-      </dl>
-      <p>If a device and the cloud hold two records that don't belong together, sync pauses and Profile shows <b>Two records to reconcile</b>. Nothing is deleted. You choose:</p>
-      <table class="tbl">
-        <thead><tr><th>Choice</th><th>Result</th></tr></thead>
-        <tbody>
-          <tr><td>Keep everything</td><td>Merges both. Habits and days that exist on only one side are kept; where both have one, the newer edit wins.</td></tr>
-          <tr><td>Use the synced record</td><td>This device takes the cloud copy.</td></tr>
-          <tr><td>Keep this device's record</td><td>The cloud is replaced with this device's copy.</td></tr>
-        </tbody>
-      </table>
-      <p>The status pill in the header reads <span class="tag a">Synced</span> <span class="tag">Syncing</span> <span class="tag">Offline</span> <span class="tag">On this device</span> or <span class="tag">Action needed</span>.</p>
-    </section>
-
-    <section id="privacy">
-      <h2>Data and privacy</h2>
-      <div class="grid">
-        <div class="card"><h4>No account needed</h4><p>Without signing in, everything stays in this browser and nothing is sent anywhere.</p></div>
-        <div class="card"><h4>Private cloud copy</h4><p>Signed in, data goes only to the owner's private vault. Security rules deny signed-out users, other accounts and unknown collections.</p></div>
-        <div class="card"><h4>No analytics</h4><p>Firebase Analytics is not turned on, and the app has no trackers.</p></div>
-        <div class="card"><h4>Your exports</h4><p>JSON backups are lossless and can be imported back. The CSV guards against spreadsheet formula injection.</p></div>
-      </div>
-      <table class="tbl">
-        <thead><tr><th>Tool</th><th>File</th><th>Notes</th></tr></thead>
-        <tbody>
-          <tr><td>Export backup</td><td><code>daymark-backup-&lt;date&gt;.json</code></td><td>The full record. Importing one replaces the current record after a confirmation.</td></tr>
-          <tr><td>Export CSV</td><td><code>daymark-entries-&lt;date&gt;.csv</code></td><td>Columns: date, habit, category, value, unit, status, note</td></tr>
-          <tr><td>Reset</td><td>—</td><td>Clears all habits and entries after a confirmation and starts a new generation</td></tr>
-        </tbody>
-      </table>
-    </section>
-
-    <section id="architecture">
-      <h2>Under the hood</h2>
-      <p class="sub">A single-page React 18 app built with Vite and TypeScript, icons from lucide-react, and Firebase for sign-in and Firestore.</p>
-      <table class="tbl">
-        <thead><tr><th>File</th><th>Role</th></tr></thead>
-        <tbody>
-          <tr><td><code>src/App.tsx</code></td><td>Shell, hash routing, header, footer, mobile nav, app badge</td></tr>
-          <tr><td><code>src/model.ts</code></td><td>Types, colors, icons, category suggestions, initial state</td></tr>
-          <tr><td><code>src/metrics.ts</code></td><td>Schedules, period progress, day score, streaks, strength, heat levels</td></tr>
-          <tr><td><code>src/store.ts</code></td><td>Local persistence, loading, recovery, edits, import and reset</td></tr>
-          <tr><td><code>src/useDaymarkSync.ts</code>, <code>sync-core.ts</code></td><td>Firestore sync, merging, generations, conflicts</td></tr>
-          <tr><td><code>src/owner-vault.ts</code>, <code>sync-account.ts</code></td><td>Sign-in checks and vault membership</td></tr>
-          <tr><td><code>src/views/*</code></td><td>Today, Week, Month, Year, Habit detail and Profile screens</td></tr>
-          <tr><td><code>public/sw.js</code></td><td>Service worker for the offline shell</td></tr>
-          <tr><td><code>firestore.rules</code></td><td>Shared security rules for the owner's private apps</td></tr>
-        </tbody>
-      </table>
-      <p>The service worker only handles paths under <code>/daymark/</code>, and leaves this documentation page alone. Page loads are network-first (falling back to the cached shell when offline), so a new deploy is picked up on the next visit; hashed files under <code>/daymark/assets/</code> are cache-first, and old hashed files are pruned.</p>
-    </section>
-
-    <section id="develop">
-      <h2>Develop and deploy</h2>
-      <pre><code>npm ci
-npm test            # unit tests (vitest)
-npm run test:rules  # Firestore rules, needs the Firebase emulator and Java
-npm run typecheck
-npm run build       # output in dist/
-npm run dev         # local dev server</code></pre>
-      <div class="flow" aria-label="Deploy pipeline">
-        <div class="step"><span class="k">Push</span><b>main branch</b><span>Or a manual run</span></div>
-        <div class="arrow" aria-hidden="true"></div>
-        <div class="step"><span class="k">Check</span><b>Tests, rules, types</b><span>Unit tests, emulator rules tests, typecheck</span></div>
-        <div class="arrow" aria-hidden="true"></div>
-        <div class="step"><span class="k">Build</span><b>Vite</b><span>Base path <code>/daymark/</code>, artifact checks</span></div>
-        <div class="arrow" aria-hidden="true"></div>
-        <div class="step"><span class="k">Ship</span><b>GitHub Pages</b><span>Served at harsh.bet/daymark/</span></div>
-      </div>
-      <p>Navigation is hash-based, so every view works on GitHub Pages without server rewrites. The Pages workflow deploys only the website; the shared Firestore rules are deployed separately when they change, and the rules file is kept identical across the owner's private apps.</p>
-    </section>
-
-    <section id="limits">
-      <h2>Limits and FAQ</h2>
-      <details class="faq"><summary>Can anyone else sign in and sync?</summary><p>No. Sync accepts only Google accounts that belong to the owner's vault. Anyone can still use Daymark on their own device without signing in; the data then stays in that browser.</p></details>
-      <details class="faq"><summary>Why can't I change a habit's target?</summary><p>Once a habit has entries, its goal structure, start date and cadence are locked so past percentages don't silently change. Archive it and create a new habit with the new goal.</p></details>
-      <details class="faq"><summary>Does skipping break my streak?</summary><p>No. A skipped daily goal is left out of the day score, streaks and strength. A skip on a weekly or monthly goal doesn't waive the period.</p></details>
-      <details class="faq"><summary>Why isn't my weekly goal in today's score?</summary><p>Weekly and monthly goals are opportunities, not daily duties. They count on days you log them, or when a "stay under" cap is already exceeded.</p></details>
-      <details class="faq"><summary>What happens if I clear browser data?</summary><p>The local copy is gone. If you were signed in, sign in again and the cloud copy comes back; otherwise restore a JSON backup.</p></details>
-      <details class="faq"><summary>Why is there no app badge?</summary><p>The icon badge uses the Badging API, which only some browsers and installed apps support.</p></details>
-      <details class="faq"><summary>Are there reminders or notifications?</summary><p>No. Daymark doesn't send notifications.</p></details>
-    </section>
-  </main>
-</div>
-
-<footer><div class="in">
-  <span>Daymark · harsh.bet</span>
-  <a href="../">Back to Daymark</a>
-  <a href="https://github.com/Harsh4873/daymark">Source on GitHub</a>
-</div></footer>
-
-<script>
-(function(){
-  var nav=document.querySelector('nav.toc details'),secs=[].slice.call(document.querySelectorAll('main section[id]'));
-  secs.forEach(function(s,i){
-    var h=s.querySelector('h2');if(!h)return;
-    if(!h.querySelector('.n')){var n=document.createElement('span');n.className='n';n.textContent=String(i+1).padStart(2,'0');h.prepend(n)}
-    var a=document.createElement('a');a.href='#'+s.id;a.textContent=h.textContent.replace(/^\d+/,'').trim();nav.appendChild(a);
-  });
-  if(matchMedia('(max-width:900px)').matches)nav.open=false;
-  nav.addEventListener('click',function(e){if(e.target.tagName==='A'&&matchMedia('(max-width:900px)').matches)nav.open=false});
-  var links=[].slice.call(nav.querySelectorAll('a'));
-  if('IntersectionObserver' in window){
-    var io=new IntersectionObserver(function(es){es.forEach(function(e){if(e.isIntersecting){links.forEach(function(l){l.classList.toggle('on',l.getAttribute('href')==='#'+e.target.id)})}})},{rootMargin:'-20% 0px -70% 0px'});
-    secs.forEach(function(s){io.observe(s)});
-  }
-})();
-</script>
+<header><a href="/daymark/">Back to Daymark</a></header>
+<main>
+<h1>Using Daymark</h1>
+<p class="intro">Daymark tracks habits you do daily, weekly or monthly. It runs in your browser, with no account.</p>
+<section id="add-a-habit">
+<h2>Add a habit</h2>
+<ul>
+<li>Pick one of the ideas on the first screen, or tap <strong>Make your own</strong>.</li>
+<li>A habit can be done / not done, a count, a time, a distance or any amount with its own unit.</li>
+<li><strong>Reach at least</strong> is for things you want to do more of. <strong>Stay at or below</strong> is for limits, like social media under 60 minutes.</li>
+<li>Daily habits can repeat every day, on certain days, or every few days or weeks. Weekly and monthly goals can be met on any day.</li>
+</ul>
+</section>
+<section id="check-in">
+<h2>Check in</h2>
+<ul>
+<li>Tap the check, or tap <strong>+</strong> to add the usual amount. Tap a habit’s name to type an exact amount, add a note or skip the day.</li>
+<li>For a limit, enter what you actually did. A day with nothing entered doesn’t count as met.</li>
+<li>Go back to an earlier day with the arrows or by tapping it in the week strip.</li>
+<li>On a phone, swipe left or right to change the day, week, month or year.</li>
+</ul>
+</section>
+<section id="streaks-and-strength">
+<h2>Streaks and strength</h2>
+<ul>
+<li>A streak counts the days, weeks or months in a row that you met the goal. Today doesn’t break it until the day is over.</li>
+<li>Skipping a daily habit leaves its streak alone.</li>
+<li>A weekly or monthly goal added partway through starts counting with the next full week or month.</li>
+<li><strong>Strength</strong> counts recent days more than old ones, so one missed day doesn’t undo months of work.</li>
+</ul>
+</section>
+<section id="change-or-stop-a-habit">
+<h2>Change or stop a habit</h2>
+<ul>
+<li>You can rename a habit and change its icon, color and time of day at any time.</li>
+<li>Its goal and schedule are fixed once you’ve logged something, so old days keep their meaning. To change them, archive the habit and make a new one.</li>
+<li>Archiving hides a habit and keeps its history. Restore it from the Habits page.</li>
+</ul>
+</section>
+<section id="keep-your-history-safe">
+<h2>Keep your history safe</h2>
+<ul>
+<li>Everything is saved in the browser you use. It works offline, but it doesn’t follow you to another device, and clearing the browser’s data deletes it.</li>
+<li>Use <strong>Download backup</strong> on the Habits page now and then. <strong>Restore backup</strong> replaces what’s in the browser with that file.</li>
+<li><strong>Export to spreadsheet</strong> gives you every entry as a CSV file.</li>
+<li>Syncing between devices is only set up for the site owner.</li>
+</ul>
+</section>
+</main>
+<footer><a href="https://github.com/Harsh4873/daymark">Source code</a></footer>
 </body>
 </html>

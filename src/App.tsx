@@ -1,5 +1,4 @@
 import {
-  BookOpen,
   CircleAlert,
   CalendarDays,
   CalendarRange,
@@ -7,13 +6,12 @@ import {
   Cloud,
   CloudOff,
   Grid3X3,
+  ListChecks,
   HardDrive,
   LoaderCircle,
   Moon,
-  Settings2,
   ShieldCheck,
   Sun,
-  UserRound,
   type LucideIcon,
 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
@@ -33,11 +31,11 @@ import { YearView } from './views/YearView';
 type ViewId = 'daily' | 'weekly' | 'monthly' | 'year' | 'profile';
 
 const NAVIGATION: Array<{ id: ViewId; label: string; shortLabel: string; icon: LucideIcon }> = [
-  { id: 'daily', label: 'Daily', shortLabel: 'Day', icon: CheckSquare2 },
-  { id: 'weekly', label: 'Weekly', shortLabel: 'Week', icon: CalendarDays },
-  { id: 'monthly', label: 'Monthly', shortLabel: 'Month', icon: CalendarRange },
+  { id: 'daily', label: 'Today', shortLabel: 'Today', icon: CheckSquare2 },
+  { id: 'weekly', label: 'Week', shortLabel: 'Week', icon: CalendarDays },
+  { id: 'monthly', label: 'Month', shortLabel: 'Month', icon: CalendarRange },
   { id: 'year', label: 'Year', shortLabel: 'Year', icon: Grid3X3 },
-  { id: 'profile', label: 'Profile', shortLabel: 'Profile', icon: UserRound },
+  { id: 'profile', label: 'Habits', shortLabel: 'Habits', icon: ListChecks },
 ];
 
 /** Read by the pre-paint resolver in index.html. Daymark-scoped on purpose. */
@@ -47,8 +45,8 @@ const SYNC_PRESENTATION: Record<SyncStatus, { label: string; icon: LucideIcon }>
   synced: { label: 'Synced', icon: Cloud },
   syncing: { label: 'Syncing', icon: LoaderCircle },
   offline: { label: 'Offline', icon: CloudOff },
-  local: { label: 'On this device', icon: HardDrive },
-  'action-needed': { label: 'Action needed', icon: CircleAlert },
+  local: { label: 'Saved here', icon: HardDrive },
+  'action-needed': { label: 'Sync issue', icon: CircleAlert },
 };
 
 function currentView(): ViewId {
@@ -200,7 +198,7 @@ export default function App() {
       </a>
 
       <header className="app-header">
-        <a className="brand-link" href="#daily" aria-label="Daymark daily view">
+        <a className="brand-link" href="#daily" aria-label="Daymark, today">
           <DaymarkLogo />
           <span><strong>Daymark</strong></span>
         </a>
@@ -234,7 +232,7 @@ export default function App() {
       {sync.conflict && (
         <div className="storage-warning" role="alert">
           <CircleAlert aria-hidden="true" />
-          <span>{sync.message ?? 'This device holds entries the synced record does not have. Nothing was deleted. Choose what to keep.'}</span>
+          <span>{sync.message ?? 'This device has entries that aren’t in the synced copy. Nothing was deleted. Choose what to keep.'}</span>
           <button type="button" onClick={() => navigate('profile')}>Choose what to keep</button>
         </div>
       )}
@@ -243,7 +241,7 @@ export default function App() {
         <div className="storage-warning" role="alert">
           <ShieldCheck aria-hidden="true" />
           <span>{store.storageWarning}</span>
-          <button type="button" onClick={() => navigate('profile')}>Open data tools</button>
+          <button type="button" onClick={() => navigate('profile')}>Open backup</button>
         </div>
       )}
 
@@ -254,7 +252,9 @@ export default function App() {
             habits={dailyHabits}
             date={dailyDate}
             setDate={(date) => setDailyDate(clampToToday(date))}
+            hasHabits={state.habits.some((habit) => !habit.archivedAt)}
             onManageHabits={() => navigate('profile')}
+            onAddHabit={(habit) => setEditorState({ habit, locked: false })}
             openHabitDetail={openHabitDetail}
             setEntryValue={store.setEntryValue}
             incrementEntry={store.incrementEntry}
@@ -269,7 +269,6 @@ export default function App() {
         {view === 'profile' && (
           <ProfileView
             state={state}
-            storageMode={store.storageMode}
             saveHabit={store.saveHabit}
             archiveHabit={store.archiveHabit}
             moveHabit={store.moveHabit}
@@ -312,10 +311,9 @@ export default function App() {
       )}
 
       <footer className="app-footer">
-        <span>{sync.user ? <Cloud aria-hidden="true" /> : <HardDrive aria-hidden="true" />} Saved on this device{sync.user ? ' and synced' : ''}</span>
+        <span>{sync.user ? 'Saved on this device and synced' : 'Saved in this browser'}</span>
         <div className="footer-links">
-          <a href={`${import.meta.env.BASE_URL}documentation/`}><BookOpen aria-hidden="true" /> Docs</a>
-          <button type="button" onClick={() => navigate('profile')}><Settings2 aria-hidden="true" /> Data + settings</button>
+          <a href={`${import.meta.env.BASE_URL}documentation/`}>Help</a>
         </div>
       </footer>
 

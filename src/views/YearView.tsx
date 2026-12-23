@@ -43,7 +43,7 @@ export function YearView({ state, habits, date, setDate, openDay, openHabitDetai
   const [filter, setFilter] = useState('all');
   const [selectedDate, setSelectedDate] = useState<Date>(new Date());
   const heatmapScroll = useRef<HTMLDivElement>(null);
-  const compact = useMediaQuery('(max-width: 700px)');
+  const compact = useMediaQuery('(max-width: 800px)');
   const days = useMemo(
     () => getRollingHeatmapDays(date, state.profile.weekStartsOn),
     [date, state.profile.weekStartsOn],
@@ -116,9 +116,9 @@ export function YearView({ state, habits, date, setDate, openDay, openHabitDetai
 
   function heatLabel(day: Date, future: boolean, paint: ReturnType<typeof heatPaint>) {
     if (future) return `${formatCompactDate(day)}, future day`;
-    if (paint.off) return `${formatCompactDate(day)}, off schedule`;
+    if (paint.off) return `${formatCompactDate(day)}, nothing due`;
     if (paint.skipped && paint.logged === 0) return `${formatCompactDate(day)}, skipped`;
-    return `${formatCompactDate(day)}: ${paint.logged} entries, ${Math.round(paint.ratio * 100)} percent`;
+    return `${formatCompactDate(day)}: ${Math.round(paint.ratio * 100)}% of goals met`;
   }
 
   const elapsed = days.filter((day) => !isAfterDate(day, today));
@@ -129,7 +129,10 @@ export function YearView({ state, habits, date, setDate, openDay, openHabitDetai
   const average = scoredDays.length ? scoredDays.reduce((sum, item) => sum + item.ratio, 0) / scoredDays.length : 0;
   const habitStats = filteredHabits.map((habit) => ({ habit, stats: getHabitStats(habit, state, date) }));
   const strongest = [...habitStats].sort((left, right) => right.stats.consistency - left.stats.consistency)[0];
-  const longestStreak = habitStats.reduce((best, item) => Math.max(best, item.stats.bestStreak), 0);
+  const daysIn = { day: 1, week: 7, month: 30 } as const;
+  const longest = [...habitStats]
+    .filter((item) => item.stats.bestStreak > 0)
+    .sort((left, right) => right.stats.bestStreak * daysIn[right.habit.period] - left.stats.bestStreak * daysIn[left.habit.period])[0];
   const selectedHabits = filteredHabits.filter((habit) => hasVisibleEntry(getEntry(state, habit.id, selectedDate)));
   const selectedSnapshot = getDaySnapshot(state, selectedDate, filteredHabits);
   const weekLabels = state.profile.weekStartsOn === 1
@@ -139,6 +142,8 @@ export function YearView({ state, habits, date, setDate, openDay, openHabitDetai
   const monthLabels = weeks.map((week, index) => {
     const marker = week[3];
     const previous = index > 0 ? weeks[index - 1][3] : null;
+    // A month with only a week or two on show has no room for its name.
+    if (!previous && weeks[2] && weeks[2][3].getMonth() !== marker.getMonth()) return '';
     if (!previous || marker.getMonth() !== previous.getMonth()) {
       return marker.toLocaleDateString('en-US', { month: 'short' });
     }
@@ -193,16 +198,15 @@ export function YearView({ state, habits, date, setDate, openDay, openHabitDetai
     <div className="view-shell review-view year-view" {...swipe}>
       <ViewHeader
         title="Year"
-        sub={`${activeDays} active days, ${perfectDays} perfect`}
       />
 
       <div className="year-toolbar">
         <div className="year-range">
-          <span>Rolling 53 weeks</span>
+          <span>12 months</span>
           <strong>{formatDateRange(days[0], days[days.length - 1])}</strong>
         </div>
         <label className="filter-select">
-          <span>Heatmap lens</span>
+          <span>Show</span>
           <select value={filter} onChange={(event) => setFilter(event.target.value)}>
             <option value="all">All habits</option>
             <optgroup label="Categories">
@@ -215,7 +219,7 @@ export function YearView({ state, habits, date, setDate, openDay, openHabitDetai
         </label>
         <div className="year-nav">
           <button type="button" onClick={() => setDate(addYears(date, -1))} aria-label="Previous twelve-month window"><ChevronLeft aria-hidden="true" /></button>
-          <button type="button" onClick={() => setDate(new Date())} disabled={nextAnchor === null}>Current</button>
+          <button type="button" onClick={() => setDate(new Date())} disabled={nextAnchor === null}>Now</button>
           <button type="button" onClick={() => {
             const next = advanceRollingYear(date, new Date(), state.profile.weekStartsOn);
             if (next) setDate(next);
@@ -224,27 +228,26 @@ export function YearView({ state, habits, date, setDate, openDay, openHabitDetai
       </div>
 
       <section className="metric-grid metric-grid-four" aria-label="Year summary">
-        <MetricCard label="Consistency" value={`${Math.round(average * 100)}%`} detail="normalized rolling average" accent />
-        <MetricCard label="Active days" value={activeDays} detail={`${perfectDays} perfect days`} />
-        <MetricCard label="Best streak" value={longestStreak} detail="in its habit’s real goal period" />
-        <MetricCard label="Steadiest habit" value={strongest?.habit.name ?? '—'} detail={strongest ? `${Math.round(strongest.stats.consistency * 100)}% consistency` : 'start logging to reveal it'} />
+        <MetricCard label="Average day" value={`${Math.round(average * 100)}%`} detail="of that day’s goals" accent />
+        <MetricCard label="Active days" value={activeDays} detail={`${perfectDays} with every goal met`} />
+        <MetricCard label="Best streak" value={longest ? `${longest.stats.bestStreak} ${longest.habit.period}${longest.stats.bestStreak === 1 ? '' : 's'}` : '0'} detail={longest?.habit.name ?? 'no streaks yet'} />
+        <MetricCard label="Most consistent" value={strongest?.habit.name ?? '—'} detail={strongest ? `${Math.round(strongest.stats.consistency * 100)}% of goals met` : 'nothing logged yet'} />
       </section>
 
       <section className="panel heatmap-panel" style={{ '--heat-color': heatColor } as HeatStyle}>
         <div className="panel-heading heatmap-heading">
           <div>
-            <span>Contribution field</span>
-            <h2>{filter === 'all' ? 'All daily signals' : filter.startsWith('category:') ? filter.slice(9) : filteredHabits[0]?.name ?? 'No selection'}</h2>
+            <h2>{filter === 'all' ? 'All habits' : filter.startsWith('category:') ? filter.slice(9) : filteredHabits[0]?.name ?? 'No selection'}</h2>
           </div>
           <div className="heatmap-legend" aria-label="Heatmap intensity legend">
             <span>Less</span>
             {[0, 1, 2, 3, 4].map((level) => <i className={`level-${level}`} key={level} />)}
-            <span>Goal</span>
+            <span>More</span>
           </div>
         </div>
 
         {!filteredHabits.length ? (
-          <EmptyState icon={<CalendarRange aria-hidden="true" />} title="No habits in this lens" copy="Choose another category or add a habit to this one." />
+          <EmptyState icon={<CalendarRange aria-hidden="true" />} title="No habits here" copy="Pick another category." />
         ) : compact ? (
           <div className="heatmap-month-wall" data-heatmap-root role="grid" aria-label="Habit consistency heatmap, one row per month">
             {monthRows.map((row) => (
@@ -324,7 +327,7 @@ export function YearView({ state, habits, date, setDate, openDay, openHabitDetai
 
         <div className="heatmap-caption">
           <Info aria-hidden="true" />
-          <p>{compact ? 'One row per month. Tap a square to inspect it.' : 'Click a square to inspect it; double-click or press Enter to open the day.'}</p>
+          <p>{compact ? 'One row per month. Tap a square to see that day below.' : 'Click a square to see that day below.'}</p>
         </div>
       </section>
 
@@ -332,14 +335,13 @@ export function YearView({ state, habits, date, setDate, openDay, openHabitDetai
         <section className="panel day-detail-panel">
           <div className="panel-heading compact">
             <div>
-              <span>Selected day</span>
               <h2>{selectedDate.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })}</h2>
             </div>
             <button type="button" className="button button-secondary" onClick={() => openDay(selectedDate)} disabled={isAfterDate(selectedDate, today)}>Open day</button>
           </div>
           <div className="selected-day-score">
             <strong>{Math.round(selectedSnapshot.score * 100)}%</strong>
-            <span>{selectedSnapshot.logged} entries, {selectedSnapshot.completed} goals met</span>
+            <span>{selectedSnapshot.completed} of {selectedSnapshot.scheduled} {selectedSnapshot.scheduled === 1 ? 'goal' : 'goals'} met</span>
           </div>
           {selectedHabits.length ? (
             <div className="selected-day-list">
@@ -362,19 +364,17 @@ export function YearView({ state, habits, date, setDate, openDay, openHabitDetai
 
         <section className="panel streak-board">
           <div className="panel-heading compact">
-            <div><span>Long game</span><h2>Streaks + consistency</h2></div>
-            <Flame aria-hidden="true" />
+            <h2>Streaks</h2>
           </div>
           <div className="streak-list">
             {[...habitStats]
               .sort((left, right) => right.stats.consistency - left.stats.consistency)
               .slice(0, 5)
-              .map(({ habit, stats }, index) => (
+              .map(({ habit, stats }) => (
                 <button type="button" key={habit.id} style={habitStyle(habit)} onClick={() => openHabitDetail(habit)} aria-label={`Open ${habit.name} history`}>
-                  <span className="streak-rank">{String(index + 1).padStart(2, '0')}</span>
                   <HabitBadge habit={habit} />
-                  <div><strong>{habit.name}</strong><small>{Math.round(stats.consistency * 100)}% consistency</small></div>
-                  <span className="streak-value"><strong>{stats.currentStreak}</strong><small>current</small></span>
+                  <div><strong>{habit.name}</strong><small>{Math.round(stats.consistency * 100)}% of goals met</small></div>
+                  <span className="streak-value"><strong>{stats.currentStreak}</strong><small>{habit.period}{stats.currentStreak === 1 ? '' : 's'}</small></span>
                 </button>
               ))}
           </div>

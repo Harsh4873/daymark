@@ -128,7 +128,7 @@ function describeConflictMessage(conflict: GenerationConflict) {
       ? ` from ${conflict.earliestUnsyncedDate}`
       : ` from ${conflict.earliestUnsyncedDate} to ${conflict.latestUnsyncedDate}`
     : '';
-  return `The synced record was replaced on another device. This device still holds ${held}${span} that the synced record does not have. Nothing was deleted. Choose what to keep under Sync in Profile.`;
+  return `Your habits were replaced on another device. This device still has ${held}${span} that the synced copy doesn’t. Nothing was deleted. Choose what to keep on the Habits page.`;
 }
 
 function timestampOrder(left: string, right: string) {
@@ -151,12 +151,12 @@ function prefersRedirectSignIn() {
 function friendlySyncError(error: unknown) {
   const code = typeof error === 'object' && error && 'code' in error ? String(error.code) : '';
   if (code.includes('popup-closed-by-user') || code.includes('cancelled-popup-request') || code.includes('redirect-cancelled-by-user')) {
-    return 'Sign-in was cancelled. Your local Daymark data is unchanged.';
+    return 'Sign-in was cancelled. Nothing changed.';
   }
   if (code.includes('popup-blocked')) return 'Allow the Google sign-in window, then try again.';
-  if (code.includes('permission-denied')) return 'This Google account is not allowed to access Daymark.';
+  if (code.includes('permission-denied')) return 'Sync is only set up for the site owner’s account.';
   if (code.includes('unavailable') || !navigator.onLine) return 'You are offline. Changes stay on this device and will sync after reconnection.';
-  return error instanceof Error ? error.message : 'Daymark could not finish syncing. Your local data is still safe.';
+  return error instanceof Error ? error.message : 'Sync didn’t finish. Your habits are still saved here.';
 }
 
 function isCloudRoot(value: unknown): value is CloudUserDocument {
@@ -253,9 +253,7 @@ export function useDaymarkSync(store: TrackerStore): DaymarkSync {
         return;
       }
       setStatus(navigator.onLine ? 'local' : 'offline');
-      setMessage(navigator.onLine
-        ? 'Sign in once on this device to turn on automatic sync.'
-        : 'You are offline. Local tracking is still available.');
+      setMessage(navigator.onLine ? undefined : 'You’re offline. Check-ins still save on this device.');
     }
 
     void authPersistenceReady.then(() => {
@@ -300,7 +298,7 @@ export function useDaymarkSync(store: TrackerStore): DaymarkSync {
       // Saying "Synced" here is the lie that hides lost work.
       if (rejectedWrite) {
         setStatus('action-needed');
-        setMessage('A change made on this device has not reached the cloud yet. Daymark keeps it here and retries on the next sync.');
+        setMessage('One change hasn’t synced yet. It’s saved here and will be tried again.');
         return;
       }
       const now = new Date().toISOString();
@@ -317,7 +315,7 @@ export function useDaymarkSync(store: TrackerStore): DaymarkSync {
       }
       if (!navigator.onLine) {
         setStatus('offline');
-        setMessage('Changes are saved here and will sync automatically when this device reconnects.');
+        setMessage('You’re offline. Changes are saved here and sync when you’re back.');
       } else if (activeUid && pendingWriteCount > 0) {
         setStatus('syncing');
         setMessage(undefined);
@@ -392,7 +390,7 @@ export function useDaymarkSync(store: TrackerStore): DaymarkSync {
       const now = Date.now();
       if (!authUser || now - lastRecoveryAt < 30_000) return;
       lastRecoveryAt = now;
-      setMessage('The synced record changed on another device. Daymark is re-checking this device’s copy…');
+      setMessage('Your habits changed on another device. Checking this one…');
       void bootstrap();
     }
 
@@ -623,7 +621,7 @@ export function useDaymarkSync(store: TrackerStore): DaymarkSync {
 
         if (!navigator.onLine || fromCache) {
           setStatus('offline');
-          setMessage('Showing the latest record available on this device.');
+          setMessage('You’re offline, so this may not be the latest.');
         } else if (hasPendingWrites) {
           setStatus('syncing');
           setMessage(undefined);
@@ -843,7 +841,7 @@ export function useDaymarkSync(store: TrackerStore): DaymarkSync {
         if (!pendingConflict) pendingConflict = parked;
         setConflict(parked.summary);
         setStatus('action-needed');
-        setMessage(`${friendlySyncError(error)} This device’s copy is untouched. Try again.`);
+        setMessage(`${friendlySyncError(error)} Nothing changed on this device. Try again.`);
       }
     }
     resolveConflictRef.current = resolveConflictNow;
@@ -869,7 +867,7 @@ export function useDaymarkSync(store: TrackerStore): DaymarkSync {
         membership = await resolveOwnerVault(daymarkFirestore, authUser);
       } catch (error) {
         if (disposed || sequence !== authSequence) return;
-        const reason = error instanceof Error ? error.message : 'This account cannot access the shared owner vault.';
+        const reason = error instanceof Error ? error.message : 'Sync is only set up for the site owner. What you save here stays in this browser.';
         activeUid = null;
         setStatus('action-needed');
         setMessage(reason);
@@ -946,7 +944,7 @@ export function useDaymarkSync(store: TrackerStore): DaymarkSync {
     setStatus(navigator.onLine ? 'syncing' : 'offline');
     setMessage(undefined);
     if (!navigator.onLine) {
-      setMessage('Connect to the internet for the one-time Google sign-in.');
+      setMessage('Connect to the internet to sign in.');
       return;
     }
     try {
@@ -971,16 +969,16 @@ export function useDaymarkSync(store: TrackerStore): DaymarkSync {
     if (!activeUserRef.current) return;
     if (!navigator.onLine) {
       setStatus('action-needed');
-      setMessage('Reconnect before signing out so Daymark can confirm every pending change reached the cloud.');
+      setMessage('Connect to the internet before signing out so nothing is lost.');
       return;
     }
     if (await otherTabsOpenRef.current()) {
       setStatus('action-needed');
-      setMessage('Close other open Daymark tabs, then sign out again so every local cache can be removed safely.');
+      setMessage('Close your other Daymark tabs, then sign out again.');
       return;
     }
     setStatus('syncing');
-    setMessage('Finishing pending writes before removing this device’s copy…');
+    setMessage('Saving your last changes…');
     let authSessionEnded = false;
     try {
       await finishSafeSignOut({
@@ -988,7 +986,7 @@ export function useDaymarkSync(store: TrackerStore): DaymarkSync {
           await Promise.race([
             waitForPendingWrites(daymarkFirestore),
             new Promise<never>((_, reject) => window.setTimeout(
-              () => reject(new Error('Sync is taking longer than expected. Keep this tab open and try sign-out again after it shows Synced.')),
+              () => reject(new Error('Sync is slow right now. Keep this tab open and sign out once it says Synced.')),
               20_000,
             )),
           ]);

@@ -1,6 +1,7 @@
 import { addDays, formatDateRange, getWeekDays, isAfterDate, isSameDate, startOfWeek, toDateKey } from '../dates';
 import {
   describeWeekDayCell,
+  formatNumber,
   formatValue,
   getDaySnapshot,
   getHabitPeriodProgress,
@@ -28,7 +29,7 @@ function weekResult(habit: Habit, days: Date[], state: TrackerState) {
     const progress = due.map((day) => getHabitPeriodProgress(habit, day, state)).filter((item) => !item.skipped);
     const completed = progress.filter((item) => item.complete).length;
     const ratio = progress.length ? progress.reduce((sum, item) => sum + item.ratio, 0) / progress.length : 0;
-    return { ratio, label: `${completed}/${progress.length} days`, completed, due: progress.length };
+    return { ratio, label: `${completed} of ${progress.length} ${progress.length === 1 ? 'day' : 'days'}`, completed, due: progress.length };
   }
 
   const periodMap = new Map<string, ReturnType<typeof getHabitPeriodProgress>>();
@@ -43,19 +44,19 @@ function weekResult(habit: Habit, days: Date[], state: TrackerState) {
     const completed = periods.filter((progress) => progress.complete).length;
     return {
       ratio,
-      label: `${completed}/${periods.length} ${habit.period}s met`,
+      label: `${completed} of ${periods.length} ${habit.period}s`,
       completed,
       due: periods.length,
     };
   }
   if (!periods.length) {
     const progress = getHabitPeriodProgress(habit, days.find((day) => isHabitScheduledOn(habit, day)) ?? days[0], state);
-    return { ratio: progress.ratio, label: 'Ramp-up period', completed: 0, due: 0 };
+    return { ratio: progress.ratio, label: `Counts from next ${habit.period}`, completed: 0, due: 0 };
   }
   const progress = periods[0];
   return {
     ratio: progress.ratio,
-    label: `${formatValue(progress.value, habit)} of ${formatValue(progress.target, habit)}`,
+    label: `${formatNumber(progress.value)} of ${formatValue(progress.target, habit)}`,
     completed: progress.complete ? 1 : 0,
     due: 1,
   };
@@ -80,7 +81,6 @@ export function WeekView({ state, habits, date, setDate, openDay, openHabitDetai
   const change = previousScore === null ? null : score - previousScore;
   const daySnapshots = weekDays.map((day) => ({ day, snapshot: getDaySnapshot(state, day, visibleHabits) }));
   const elapsedSnapshots = daySnapshots.filter(({ day }) => !isAfterDate(day, new Date()));
-  const activeDays = elapsedSnapshots.filter(({ snapshot }) => snapshot.logged > 0).length;
   const periodStart = startOfWeek(new Date(), state.profile.weekStartsOn);
   const currentWeek = isSameDate(weekDays[0], periodStart);
   const habitResults = visibleHabits.map((habit) => ({ habit, result: weekResult(habit, weekDays, state) }));
@@ -106,7 +106,7 @@ export function WeekView({ state, habits, date, setDate, openDay, openHabitDetai
     <div className="view-shell review-view week-view" {...swipe}>
       <ViewHeader
         title="Week"
-        sub={`${goalsMet}/${goalsDue} goals met, ${activeDays}/${elapsedSnapshots.length} active days`}
+        sub={goalsDue ? `${goalsMet} of ${goalsDue} goals met` : undefined}
       >
         <DateSwitcher
           compact
@@ -118,44 +118,47 @@ export function WeekView({ state, habits, date, setDate, openDay, openHabitDetai
         />
       </ViewHeader>
 
-      <section className="panel week-recap" aria-label="Week recap">
+      <section className="panel week-recap" aria-label="This week">
         <div className="recap-item recap-accent">
-          <span>Week score</span>
+          <span>Average day</span>
           <strong>{Math.round(score * 100)}%</strong>
           <small className={change === null ? undefined : change < 0 ? 'delta-down' : 'delta-up'}>
-            {change === null ? 'No prior week' : `${change >= 0 ? '+' : ''}${Math.round(change * 100)} vs last week`}
+            {change === null ? 'No earlier week to compare' : `${change >= 0 ? '+' : ''}${Math.round(change * 100)} points on last week`}
           </small>
         </div>
         <div className="recap-item">
           <span>Best day</span>
           <strong>{dayLabel(bestDay)}</strong>
         </div>
+        {scoredDays.length > 1 && (
+          <div className="recap-item">
+            <span>Lowest day</span>
+            <strong>{dayLabel(weakestDay)}</strong>
+          </div>
+        )}
         <div className="recap-item">
-          <span>Weakest day</span>
-          <strong>{dayLabel(scoredDays.length > 1 ? weakestDay : undefined)}</strong>
-        </div>
-        <div className="recap-item">
-          <span>Top habit</span>
+          <span>Most done</span>
           <strong>{topHabit ? topHabit.habit.name : '—'}</strong>
           {topHabit && <small>{Math.round(topHabit.result.ratio * 100)}%</small>}
         </div>
-        <div className="recap-item">
-          <span>Needs focus</span>
-          <strong>{focusHabit && focusHabit.result.ratio < 1 ? focusHabit.habit.name : '—'}</strong>
-          {focusHabit && focusHabit.result.ratio < 1 && <small>{Math.round(focusHabit.result.ratio * 100)}%</small>}
-        </div>
+        {focusHabit && focusHabit.result.ratio < 1 && (
+          <div className="recap-item">
+            <span>Least done</span>
+            <strong>{focusHabit.habit.name}</strong>
+            <small>{Math.round(focusHabit.result.ratio * 100)}%</small>
+          </div>
+        )}
       </section>
 
       <section className="panel week-matrix-panel">
         <div className="panel-heading compact">
           <div>
-            <span>Grid</span>
-            <h2>Habit × day</h2>
+            <h2>Day by day</h2>
           </div>
         </div>
 
         {visibleHabits.length === 0 ? (
-          <p className="no-day-entries">No habits in this week.</p>
+          <p className="no-day-entries">No habits that week.</p>
         ) : (
         <div className="week-matrix-scroll">
           <div className="week-matrix" style={{ '--day-count': weekDays.length } as React.CSSProperties}>

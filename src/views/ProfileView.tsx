@@ -17,6 +17,7 @@ import {
   LogOut,
   Plus,
   RotateCcw,
+  Trash2,
   Upload,
   UserRound,
   X,
@@ -31,19 +32,18 @@ import {
   CATEGORY_SUGGESTIONS,
   HABIT_COLORS,
   HABIT_ICONS,
-  makeHabitId,
   type Habit,
   type HabitSchedule,
   type MetricType,
   type TrackerState,
 } from '../model';
+import { createHabit, QUICK_STARTS } from '../habitTemplates';
 import { parseTrackerState, type TrackerStore } from '../store';
 import { HabitBadge, ProgressBar, ViewHeader, habitStyle, themeHabitColor, useBackdropDismiss, useModalDialog } from '../ui';
 import type { DaymarkSync, GenerationConflictChoice, SyncStatus } from '../useDaymarkSync';
 
 interface ProfileViewProps {
   state: TrackerState;
-  storageMode: 'indexeddb' | 'localstorage';
   saveHabit: TrackerStore['saveHabit'];
   archiveHabit: TrackerStore['archiveHabit'];
   moveHabit: TrackerStore['moveHabit'];
@@ -59,8 +59,8 @@ const SYNC_PRESENTATION: Record<SyncStatus, { label: string; icon: LucideIcon }>
   synced: { label: 'Synced', icon: Cloud },
   syncing: { label: 'Syncing', icon: LoaderCircle },
   offline: { label: 'Offline', icon: CloudOff },
-  local: { label: 'On this device', icon: HardDrive },
-  'action-needed': { label: 'Action needed', icon: CircleAlert },
+  local: { label: 'Saved here', icon: HardDrive },
+  'action-needed': { label: 'Sync issue', icon: CircleAlert },
 };
 
 const DAY_OPTIONS = [
@@ -80,63 +80,6 @@ const METRIC_DEFAULTS: Record<MetricType, { target: number; unit: string; increm
   quantity: { target: 8, unit: 'glasses', increment: 1 },
   distance: { target: 5, unit: 'km', increment: 1 },
 };
-
-function createHabit(overrides: Partial<Habit> = {}): Habit {
-  const now = new Date().toISOString();
-  return {
-    id: makeHabitId(),
-    name: '',
-    category: 'Health',
-    icon: 'activity',
-    color: HABIT_COLORS[0],
-    metric: 'check',
-    target: 1,
-    unit: 'times',
-    period: 'day',
-    direction: 'atLeast',
-    schedule: { type: 'everyday' },
-    timeSlot: 'anytime',
-    increment: 1,
-    startDate: toDateKey(new Date()),
-    createdAt: now,
-    updatedAt: now,
-    order: 0,
-    ...overrides,
-  };
-}
-
-const QUICK_STARTS: Array<{ label: string; copy: string; habit: Partial<Habit> }> = [
-  {
-    label: 'Meditate',
-    copy: '10 min daily',
-    habit: { name: 'Meditate', category: 'Mind', icon: 'leaf', color: '#69d69c', metric: 'duration', target: 10, unit: 'min', increment: 5, timeSlot: 'morning' },
-  },
-  {
-    label: 'Hydrate',
-    copy: '8 glasses daily',
-    habit: { name: 'Hydrate', category: 'Health', icon: 'droplet', color: '#58c9d6', metric: 'quantity', target: 8, unit: 'glasses', increment: 1 },
-  },
-  {
-    label: 'Push-ups',
-    copy: '30 reps daily',
-    habit: { name: 'Push-ups', category: 'Movement', icon: 'activity', color: '#ff8e64', metric: 'count', target: 30, unit: 'reps', increment: 5 },
-  },
-  {
-    label: 'Sleep',
-    copy: '8 hr daily',
-    habit: { name: 'Sleep', category: 'Recovery', icon: 'moon', color: '#8d7cff', metric: 'duration', target: 8, unit: 'hr', increment: 0.5, timeSlot: 'morning' },
-  },
-  {
-    label: 'Call family',
-    copy: 'Once a week',
-    habit: { name: 'Call family', category: 'Relationships', icon: 'users', color: '#f47ea8', metric: 'check', target: 1, unit: 'call', period: 'week' },
-  },
-  {
-    label: 'Social media',
-    copy: 'Stay under 60 min',
-    habit: { name: 'Social media', category: 'Mind', icon: 'brain', color: '#f4c95d', metric: 'duration', target: 60, unit: 'min', increment: 5, direction: 'atMost', timeSlot: 'evening' },
-  },
-];
 
 function scheduleMode(schedule: HabitSchedule) {
   if (schedule.type === 'everyday') return 'everyday';
@@ -185,34 +128,34 @@ export function HabitEditor({ initial, measurementLocked, onClose, onSave }: {
   function submit(event: FormEvent) {
     event.preventDefault();
     if (!habit.name.trim()) {
-      setError('Give the habit a short name.');
+      setError('Give the habit a name.');
       return;
     }
     if (!Number.isFinite(habit.target) || habit.target <= 0) {
-      setError('The goal must be greater than zero.');
+      setError('The goal has to be more than zero.');
       return;
     }
     if (!/^\d{4}-\d{2}-\d{2}$/.test(habit.startDate) || habit.startDate > toDateKey(new Date())) {
-      setError('Choose a valid start date that is not in the future.');
+      setError('Pick a start date that isn’t in the future.');
       return;
     }
     if (!Number.isFinite(habit.increment) || habit.increment <= 0) {
-      setError('The quick-add amount must be greater than zero.');
+      setError('The + button needs to add more than zero.');
       return;
     }
     if (habit.metric === 'check') {
       const maximum = habit.period === 'day' ? 1 : habit.period === 'week' ? 7 : 31;
       if (!Number.isInteger(habit.target) || habit.target > maximum) {
-        setError(`A check habit can log once per day, so this ${habit.period} target must be a whole number no greater than ${maximum}.`);
+        setError(`You can tick this once a day, so the goal has to be a whole number up to ${maximum}.`);
         return;
       }
     }
     if (habit.schedule.type === 'selectedDays' && habit.schedule.days.length === 0) {
-      setError('Choose at least one scheduled day.');
+      setError('Pick at least one day.');
       return;
     }
     if (habit.schedule.type === 'interval' && (!Number.isInteger(habit.schedule.every) || habit.schedule.every < 1)) {
-      setError('The repeat interval must be a whole number of days or weeks.');
+      setError('Repeat needs a whole number of days or weeks.');
       return;
     }
     onSave({ ...habit, name: habit.name.trim(), category: habit.category.trim() || 'Uncategorized', unit: habit.unit.trim() || 'units' });
@@ -222,7 +165,7 @@ export function HabitEditor({ initial, measurementLocked, onClose, onSave }: {
     <div className="dialog-backdrop" role="presentation" {...dismissBackdrop}>
       <section ref={dialogRef} className="habit-dialog" role="dialog" aria-modal="true" aria-labelledby="habit-dialog-title">
         <header>
-          <div><span>Habit profile</span><h2 id="habit-dialog-title">{initial.name ? `Edit ${initial.name}` : 'Create a habit'}</h2></div>
+          <div><h2 id="habit-dialog-title">{measurementLocked ? `Edit ${initial.name}` : 'New habit'}</h2></div>
           <button type="button" className="icon-button" onClick={onClose} aria-label="Close habit editor"><X aria-hidden="true" /></button>
         </header>
 
@@ -230,7 +173,7 @@ export function HabitEditor({ initial, measurementLocked, onClose, onSave }: {
           <div className="form-grid">
             <label className="field field-wide">
               <span>Habit name</span>
-              <input ref={nameInputRef} value={habit.name} onChange={(event) => update({ name: event.target.value })} placeholder="e.g. Read, Train, 10K steps" required />
+              <input ref={nameInputRef} value={habit.name} onChange={(event) => update({ name: event.target.value })} placeholder="Read, stretch, 10,000 steps" required />
             </label>
             <label className="field">
               <span>Category</span>
@@ -246,7 +189,7 @@ export function HabitEditor({ initial, measurementLocked, onClose, onSave }: {
           </div>
 
           <fieldset className="visual-picker">
-            <legend>Marker</legend>
+            <legend>Icon and color</legend>
             <div className="icon-picker" role="group" aria-label="Habit icon">
               {HABIT_ICONS.map((icon) => {
                 const Icon = habitIconMap[icon];
@@ -265,28 +208,28 @@ export function HabitEditor({ initial, measurementLocked, onClose, onSave }: {
           </fieldset>
 
           <fieldset>
-            <legend>Measurement</legend>
-            {measurementLocked && <p className="locked-note"><LockKeyhole aria-hidden="true" /> Goal structure, start date, and cadence are locked because this habit has history. Archive it and create a new scale to preserve the meaning of past entries.</p>}
+            <legend>Goal</legend>
+            {measurementLocked && <p className="locked-note"><LockKeyhole aria-hidden="true" /> The goal, start date and schedule can’t change once you’ve logged this habit. To track it differently, archive it and make a new one.</p>}
             <div className="form-grid three-columns">
               <label className="field">
                 <span>Track as</span>
                 <select value={habit.metric} onChange={(event) => changeMetric(event.target.value as MetricType)} disabled={measurementLocked}>
                   <option value="check">Done / not done</option>
-                  <option value="count">Count / reps</option>
-                  <option value="duration">Time / duration</option>
+                  <option value="count">Count</option>
+                  <option value="duration">Time</option>
                   <option value="quantity">Quantity</option>
                   <option value="distance">Distance</option>
                 </select>
               </label>
               <label className="field">
-                <span>Goal direction</span>
+                <span>Goal type</span>
                 <select value={habit.direction} onChange={(event) => update({ direction: event.target.value as Habit['direction'] })} disabled={habit.metric === 'check' || measurementLocked}>
                   <option value="atLeast">Reach at least</option>
                   <option value="atMost">Stay at or below</option>
                 </select>
               </label>
               <label className="field">
-                <span>Goal period</span>
+                <span>How often</span>
                 <select value={habit.period} onChange={(event) => update({ period: event.target.value as Habit['period'] })} disabled={measurementLocked}>
                   <option value="day">Per day</option>
                   <option value="week">Per week</option>
@@ -302,17 +245,17 @@ export function HabitEditor({ initial, measurementLocked, onClose, onSave }: {
                 <input value={habit.unit} onChange={(event) => update({ unit: event.target.value })} disabled={measurementLocked} placeholder="steps, pages, min…" required />
               </label>
               <label className="field">
-                <span>Quick + button</span>
+                <span>The + button adds</span>
                 <input type="number" min="0.01" step="any" value={habit.increment} onChange={(event) => update({ increment: Math.max(0.01, Number(event.target.value)) })} disabled={habit.metric === 'check' || measurementLocked} />
               </label>
             </div>
           </fieldset>
 
           <fieldset>
-            <legend>Rhythm</legend>
+            <legend>When</legend>
             <div className="form-grid">
               <label className="field">
-                <span>Best time</span>
+                <span>Time of day</span>
                 <select value={habit.timeSlot} onChange={(event) => update({ timeSlot: event.target.value as Habit['timeSlot'] })}>
                   <option value="morning">Morning</option>
                   <option value="anytime">Anytime</option>
@@ -326,7 +269,7 @@ export function HabitEditor({ initial, measurementLocked, onClose, onSave }: {
                     <option value="everyday">Every day</option>
                     <option value="weekdays">Weekdays</option>
                     <option value="custom">Selected days</option>
-                    <option value="interval">Every N days / weeks</option>
+                    <option value="interval">Every few days or weeks</option>
                   </select>
                 </label>
               )}
@@ -356,7 +299,7 @@ export function HabitEditor({ initial, measurementLocked, onClose, onSave }: {
 
           <div className="habit-preview" style={habitStyle(habit)}>
             <span className="preview-icon"><HabitGlyph icon={habit.icon} /></span>
-            <div><span>Goal preview</span><strong>{habit.name || 'Untitled habit'}</strong><small>{goalLabel(habit)}, {scheduleLabel(habit)}</small></div>
+            <div><strong>{habit.name || 'Untitled habit'}</strong><small>{goalLabel(habit)}, {scheduleLabel(habit)}</small></div>
             <ChevronRight aria-hidden="true" />
           </div>
 
@@ -438,9 +381,9 @@ function describeUnsyncedSpan(conflict: NonNullable<DaymarkSync['conflict']>) {
 }
 
 function formatSyncTime(value?: string) {
-  if (!value) return 'Waiting for first sync';
+  if (!value) return 'Not yet';
   const date = new Date(value);
-  if (!Number.isFinite(date.getTime())) return 'Waiting for first sync';
+  if (!Number.isFinite(date.getTime())) return 'Not yet';
   return date.toLocaleString('en-US', {
     month: 'short',
     day: 'numeric',
@@ -460,50 +403,8 @@ const COLOR_NAMES: Record<string, string> = {
   '#73a7ff': 'blue',
 };
 
-function ProfileNameField({ name, onCommit }: { name: string; onCommit: (name: string) => void }) {
-  const [draft, setDraft] = useState(name);
-  const draftRef = useRef(draft);
-  const committedRef = useRef(name);
-  const onCommitRef = useRef(onCommit);
-  draftRef.current = draft;
-  onCommitRef.current = onCommit;
-
-  useEffect(() => {
-    if (name === committedRef.current) return;
-    committedRef.current = name;
-    setDraft(name);
-  }, [name]);
-
-  function commit(next = draftRef.current) {
-    if (next === committedRef.current) return;
-    committedRef.current = next;
-    onCommitRef.current(next);
-  }
-
-  useEffect(() => () => {
-    if (draftRef.current === committedRef.current) return;
-    committedRef.current = draftRef.current;
-    onCommitRef.current(draftRef.current);
-  }, []);
-
-  return (
-    <label className="field">
-      <span>Name</span>
-      <input
-        value={draft}
-        onChange={(event) => setDraft(event.target.value)}
-        onBlur={() => commit()}
-        onKeyDown={(event) => {
-          if (event.key === 'Enter') event.currentTarget.blur();
-        }}
-      />
-    </label>
-  );
-}
-
 export function ProfileView({
   state,
-  storageMode,
   saveHabit,
   archiveHabit,
   moveHabit,
@@ -538,7 +439,7 @@ export function ProfileView({
 
   async function startSignOut() {
     if (authAction) return;
-    const confirmed = window.confirm('Sign out of Daymark on this device? Daymark will first confirm that pending changes reached the cloud, then remove its local copy here. Your other signed-in device will keep the synced record.');
+    const confirmed = window.confirm('Sign out on this device? Your habits are removed here and stay on your other devices.');
     if (!confirmed) return;
     setAuthAction('sign-out');
     try {
@@ -555,8 +456,8 @@ export function ProfileView({
     if (choice !== 'keep-both') {
       const discarded = choice === 'use-cloud'
         ? `this device’s ${describeUnsyncedWork(conflict)}`
-        : 'the synced record from your other device';
-      if (!window.confirm(`Daymark will keep ${choice === 'use-cloud' ? 'the synced record' : 'this device’s record'} and drop ${discarded}. Export a backup first if you may want it later. Continue?`)) return;
+        : 'the synced copy from your other device';
+      if (!window.confirm(`This keeps ${choice === 'use-cloud' ? 'the synced copy' : 'the copy on this device'} and deletes ${discarded}. Download a backup first if you might want it later. Continue?`)) return;
     }
     setConflictChoice(choice);
     try {
@@ -575,13 +476,13 @@ export function ProfileView({
     const date = toDateKey(new Date());
     downloadText(`daymark-backup-${date}.json`, JSON.stringify(state, null, 2), 'application/json');
     markBackedUp();
-    setDataMessage('Lossless JSON backup created.');
+    setDataMessage('Backup downloaded.');
   }
 
   function exportCsv() {
     const date = toDateKey(new Date());
     downloadText(`daymark-entries-${date}.csv`, stateToCsv(state), 'text/csv;charset=utf-8');
-    setDataMessage('Spreadsheet-friendly CSV created.');
+    setDataMessage('Spreadsheet downloaded.');
   }
 
   async function importBackup(file: File) {
@@ -589,13 +490,13 @@ export function ProfileView({
       const imported = parseTrackerState(JSON.parse(await file.text()));
       const importedEntries = Object.values(imported.entries).reduce((sum, day) => sum + Object.keys(day).length, 0);
       const scope = sync.user ? 'all of your signed-in devices' : 'this device';
-      const confirmed = window.confirm(`Replace Daymark on ${scope} with ${imported.habits.length} habits and ${importedEntries} entries from “${file.name}”? This becomes the new synced record. Export a backup first if needed.`);
+      const confirmed = window.confirm(`Replace everything on ${scope} with the ${imported.habits.length} habits and ${importedEntries} entries in “${file.name}”? Download a backup first if you want to keep what’s here.`);
       if (confirmed) {
         replaceState(imported);
-        setDataMessage(`Imported ${imported.habits.length} habits and ${importedEntries} entries${sync.user ? '; the replacement will propagate across your devices' : ''}.`);
+        setDataMessage(`Restored ${imported.habits.length} habits and ${importedEntries} entries.`);
       }
     } catch (error) {
-      setDataMessage(error instanceof Error ? error.message : 'That backup could not be imported.');
+      setDataMessage(error instanceof Error ? error.message : 'That file couldn’t be restored.');
     } finally {
       if (importInput.current) importInput.current.value = '';
     }
@@ -603,72 +504,33 @@ export function ProfileView({
 
   function resetAll() {
     const scope = sync.user ? 'across every signed-in device' : 'on this device';
-    if (window.confirm(`Reset Daymark ${scope}? This deletes every habit and entry and leaves an empty tracker. Export a backup first if you may want this history later.`)) {
+    if (window.confirm(`Delete every habit and entry ${scope}? Download a backup first if you might want them later.`)) {
       resetState();
-      setDataMessage(`Daymark was cleared${sync.user ? '; the empty record will propagate across your devices' : ''}.`);
+      setDataMessage('Everything was deleted.');
     }
   }
 
   return (
     <div className="view-shell profile-view">
       <ViewHeader
-        title="Profile"
-        sub={`${active.length} active habits, ${entryCount} lifetime entries`}
+        title="Habits"
+        sub={active.length ? undefined : 'Nothing here yet. Pick an idea below or make your own.'}
       >
         <button type="button" className="button button-primary" onClick={() => setEditor({ habit: createHabit(), locked: false })}><Plus aria-hidden="true" /> New habit</button>
       </ViewHeader>
-
-      <section className={`panel sync-panel sync-panel-${sync.status}`} aria-labelledby="profile-sync-title" aria-busy={authAction !== null || sync.status === 'syncing'}>
-        <div className="sync-panel-mark" aria-hidden="true"><SyncIcon /></div>
-        <div className="sync-panel-main">
-          <div className="sync-panel-heading">
-            <div><span>Phone + laptop</span><h2 id="profile-sync-title">{sync.user ? `${signedInName}’s devices stay aligned` : 'Turn on automatic sync'}</h2></div>
-            <span className={`sync-state-pill sync-state-${sync.status}`} aria-live="polite"><SyncIcon aria-hidden="true" /> {syncPresentation.label}</span>
-          </div>
-
-          {sync.user && (
-            <div className="sync-account-row">
-              <div className="sync-account">
-                {sync.user.photoURL
-                  ? <img src={sync.user.photoURL} alt="" referrerPolicy="no-referrer" />
-                  : <span className="sync-avatar-fallback"><UserRound aria-hidden="true" /></span>}
-                <div><span>Google account</span><strong>{signedInName}</strong><small>{sync.user.email}</small></div>
-              </div>
-              <div className="sync-timestamp"><span>Last successful sync</span><strong>{formatSyncTime(sync.lastSyncedAt)}</strong></div>
-            </div>
-          )}
-
-          {sync.message && <p className="sync-detail" role="status">{sync.message}</p>}
-        </div>
-        <div className="sync-panel-action">
-          {sync.user ? (
-            <button type="button" className="button button-secondary" onClick={() => void startSignOut()} disabled={authAction !== null}>
-              {authAction === 'sign-out' ? <LoaderCircle className="spin" aria-hidden="true" /> : <LogOut aria-hidden="true" />}
-              {authAction === 'sign-out' ? 'Finishing sync…' : 'Sign out + clear this device'}
-            </button>
-          ) : (
-            <button type="button" className="button button-primary" onClick={() => void startSignIn()} disabled={authAction !== null || sync.status === 'offline'}>
-              {authAction === 'sign-in' ? <LoaderCircle className="spin" aria-hidden="true" /> : <LogIn aria-hidden="true" />}
-              {authAction === 'sign-in' ? 'Opening Google…' : 'Sign in with Google'}
-            </button>
-          )}
-          <small>{sync.user ? 'Pending writes finish before local data is removed.' : 'Each Google account gets a private synced workspace.'}</small>
-        </div>
-      </section>
 
       {sync.conflict && (
         <section className="panel sync-conflict-panel" aria-labelledby="profile-conflict-title">
           <div className="panel-heading compact">
             <div>
-              <span>Sync paused</span>
-              <h2 id="profile-conflict-title">Two records to reconcile</h2>
+              <h2 id="profile-conflict-title">Choose which habits to keep</h2>
             </div>
-            <span className="sync-state-pill sync-state-action-needed"><CircleAlert aria-hidden="true" /> Your choice</span>
+            <span className="sync-state-pill sync-state-action-needed"><CircleAlert aria-hidden="true" /> Sync paused</span>
           </div>
           <p className="sync-conflict-summary">
-            The synced record was replaced on another device (a reset or an import) on {formatSyncTime(sync.conflict.cloudGenerationUpdatedAt)}.
-            {' '}This device still holds {describeUnsyncedWork(sync.conflict)}{describeUnsyncedSpan(sync.conflict)} that the synced record does not contain.
-            {' '}Nothing has been deleted. Daymark keeps this device’s copy and pauses sync until you pick an outcome.
+            Another device deleted or restored its habits on {formatSyncTime(sync.conflict.cloudGenerationUpdatedAt)}.
+            {' '}This device still has {describeUnsyncedWork(sync.conflict)}{describeUnsyncedSpan(sync.conflict)} that the synced copy doesn’t.
+            {' '}Nothing has been deleted, and sync is paused until you choose.
           </p>
           <div className="sync-conflict-options">
             <div>
@@ -676,40 +538,59 @@ export function ProfileView({
                 {conflictChoice === 'keep-both' ? <LoaderCircle className="spin" aria-hidden="true" /> : <Check aria-hidden="true" />}
                 Keep everything
               </button>
-              <small>Folds this device’s entries and habits into the synced record. Entries kept per habit and date; the newer edit wins on any overlap.</small>
+              <small>Adds this device’s habits and entries to the synced copy. If both have the same entry, the newer one is kept.</small>
             </div>
             <div>
               <button type="button" className="button button-secondary" onClick={() => void answerConflict('use-cloud')} disabled={conflictChoice !== null}>
                 {conflictChoice === 'use-cloud' ? <LoaderCircle className="spin" aria-hidden="true" /> : <Cloud aria-hidden="true" />}
-                Use the synced record
+                Use the synced copy
               </button>
-              <small>Accepts the other device’s reset and drops this device’s {describeUnsyncedWork(sync.conflict)}.</small>
+              <small>Deletes this device’s {describeUnsyncedWork(sync.conflict)}.</small>
             </div>
             <div>
               <button type="button" className="button button-secondary" onClick={() => void answerConflict('use-local')} disabled={conflictChoice !== null}>
                 {conflictChoice === 'use-local' ? <LoaderCircle className="spin" aria-hidden="true" /> : <Database aria-hidden="true" />}
-                Keep this device’s record
+                Use this device’s copy
               </button>
-              <small>Publishes this device’s record to every signed-in device and replaces the reset.</small>
+              <small>Replaces the synced copy on every device with this one.</small>
             </div>
           </div>
-          <small className="sync-conflict-footnote">Export a backup below first if you want a copy of this device’s record before choosing.</small>
+          <small className="sync-conflict-footnote">Download a backup below first if you’re not sure.</small>
         </section>
       )}
 
-      <section className="panel settings-panel">
-        <div className="panel-heading compact"><div><span>Preferences</span><h2>Settings</h2></div></div>
-        <div className="settings-grid">
-          <ProfileNameField name={state.profile.displayName} onCommit={(displayName) => updateProfile({ displayName })} />
-          <label className="field"><span>Week starts</span><select value={state.profile.weekStartsOn} onChange={(event) => updateProfile({ weekStartsOn: Number(event.target.value) as 0 | 1 })}><option value={1}>Monday</option><option value={0}>Sunday</option></select></label>
-          <label className="field"><span>Appearance</span><select value={state.profile.theme} onChange={(event) => updateProfile({ theme: event.target.value as TrackerState['profile']['theme'] })}><option value="dark">Dark</option><option value="light">Light</option><option value="system">Follow device</option></select></label>
-        </div>
-      </section>
+      {active.length > 0 && (
+        <section className="habit-library-section">
+          <h2 className="sr-only">Your habits</h2>
+          <div className="habit-library-list">
+            {active.map((habit, index) => {
+              const stats = getHabitStats(habit, state);
+              return (
+                <article key={habit.id} style={habitStyle(habit)}>
+                  <HabitBadge habit={habit} />
+                  <button type="button" className="library-habit-copy" onClick={() => openHabitDetail(habit)} aria-label={`Open ${habit.name} history`}>
+                    <span><strong>{habit.name}</strong><small>{habit.category}, {scheduleLabel(habit)}</small></span>
+                    <div><ProgressBar value={stats.consistency} color={habit.color} label={`${habit.name} consistency`} /><small>{Math.round(stats.consistency * 100)}% of goals met</small></div>
+                  </button>
+                  <div className="library-goal"><span>Goal</span><strong>{goalLabel(habit)}</strong></div>
+                  <div className="library-streak"><span>Streak</span><strong>{stats.currentStreak} <small>{habit.period}{stats.currentStreak === 1 ? '' : 's'}</small></strong></div>
+                  <div className="library-actions">
+                    <button type="button" onClick={() => moveHabit(habit.id, -1)} disabled={index === 0} aria-label={`Move ${habit.name} up`}><ArrowUp aria-hidden="true" /></button>
+                    <button type="button" onClick={() => moveHabit(habit.id, 1)} disabled={index === active.length - 1} aria-label={`Move ${habit.name} down`}><ArrowDown aria-hidden="true" /></button>
+                    <button type="button" onClick={() => editHabit(habit)} aria-label={`Edit ${habit.name}`}><Edit3 aria-hidden="true" /></button>
+                    <button type="button" onClick={() => archiveHabit(habit.id, true)} aria-label={`Archive ${habit.name}`}><Archive aria-hidden="true" /></button>
+                  </div>
+                </article>
+              );
+            })}
+          </div>
+        </section>
+      )}
 
       <section className="quick-start-section">
-        <div className="profile-section-heading"><div><span>Templates</span><h2>Quick starts</h2></div></div>
+        <div className="profile-section-heading"><h2>{active.length ? 'Add another' : 'Ideas to start with'}</h2></div>
         <div className="quick-start-grid">
-          {QUICK_STARTS.map((template) => (
+          {QUICK_STARTS.filter((template) => !active.some((habit) => habit.name === template.label)).map((template) => (
             <button type="button" key={template.label} onClick={() => setEditor({ habit: createHabit(template.habit), locked: false })}>
               <span className="quick-start-icon"><HabitGlyph icon={template.habit.icon ?? 'activity'} /></span>
               <span><strong>{template.label}</strong><small>{template.copy}</small></span>
@@ -719,36 +600,9 @@ export function ProfileView({
         </div>
       </section>
 
-      <section className="habit-library-section">
-        <div className="profile-section-heading"><div><span>Habit library</span><h2>{active.length} active habits</h2></div><button type="button" className="button button-secondary" onClick={() => setEditor({ habit: createHabit(), locked: false })}><Plus aria-hidden="true" /> Add custom</button></div>
-        <div className="habit-library-list">
-          {active.map((habit, index) => {
-            const stats = getHabitStats(habit, state);
-            return (
-              <article key={habit.id} style={habitStyle(habit)}>
-                <span className="habit-order">{String(index + 1).padStart(2, '0')}</span>
-                <HabitBadge habit={habit} />
-                <button type="button" className="library-habit-copy" onClick={() => openHabitDetail(habit)} aria-label={`Open ${habit.name} history`}>
-                  <span><strong>{habit.name}</strong><small>{habit.category}, {scheduleLabel(habit)}</small></span>
-                  <div><ProgressBar value={stats.consistency} color={habit.color} label={`${habit.name} consistency`} /><small>{Math.round(stats.consistency * 100)}% consistency</small></div>
-                </button>
-                <div className="library-goal"><span>Goal</span><strong>{goalLabel(habit)}</strong></div>
-                <div className="library-streak"><span>Current</span><strong>{stats.currentStreak} <small>{habit.period}{stats.currentStreak === 1 ? '' : 's'}</small></strong></div>
-                <div className="library-actions">
-                  <button type="button" onClick={() => moveHabit(habit.id, -1)} disabled={index === 0} aria-label={`Move ${habit.name} up`}><ArrowUp aria-hidden="true" /></button>
-                  <button type="button" onClick={() => moveHabit(habit.id, 1)} disabled={index === active.length - 1} aria-label={`Move ${habit.name} down`}><ArrowDown aria-hidden="true" /></button>
-                  <button type="button" onClick={() => editHabit(habit)} aria-label={`Edit ${habit.name}`}><Edit3 aria-hidden="true" /></button>
-                  <button type="button" onClick={() => archiveHabit(habit.id, true)} aria-label={`Archive ${habit.name}`}><Archive aria-hidden="true" /></button>
-                </div>
-              </article>
-            );
-          })}
-        </div>
-      </section>
-
       {archived.length > 0 && (
         <section className="archived-section">
-          <div className="profile-section-heading"><div><span>History intact</span><h2>Archive</h2></div></div>
+          <div className="profile-section-heading"><h2>Archived</h2></div>
           <div className="archived-list">
             {archived.map((habit) => (
               <article key={habit.id} style={habitStyle(habit)}>
@@ -761,23 +615,72 @@ export function ProfileView({
         </section>
       )}
 
+      <section className="panel settings-panel">
+        <div className="panel-heading compact"><h2>Settings</h2></div>
+        <div className="settings-grid">
+          <label className="field"><span>Week starts on</span><select value={state.profile.weekStartsOn} onChange={(event) => updateProfile({ weekStartsOn: Number(event.target.value) as 0 | 1 })}><option value={1}>Monday</option><option value={0}>Sunday</option></select></label>
+          <label className="field"><span>Appearance</span><select value={state.profile.theme} onChange={(event) => updateProfile({ theme: event.target.value as TrackerState['profile']['theme'] })}><option value="dark">Dark</option><option value="light">Light</option><option value="system">Match my device</option></select></label>
+        </div>
+      </section>
+
       <section className="panel data-panel">
         <div className="panel-heading compact">
-          <div><span>Data</span><h2>Backup &amp; restore</h2></div>
+          <h2>Backup</h2>
         </div>
-        <div className="data-facts">
-          <span><Database aria-hidden="true" /> {storageMode === 'indexeddb' ? 'IndexedDB mirror' : 'localStorage mirror'}</span>
-          <span>{entryCount} entries, {state.habits.length} habits</span>
-          <span>Last backup: {state.profile.lastBackupAt ? new Date(state.profile.lastBackupAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : 'never'}</span>
-        </div>
+        <p className="data-facts">
+          {sync.user
+            ? 'Your habits are synced to your Google account.'
+            : 'Your habits are saved in this browser only. Clearing its data deletes them, so download a backup now and then.'}
+          {state.profile.lastBackupAt
+            ? ` Last backup: ${new Date(state.profile.lastBackupAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}.`
+            : ''}
+        </p>
         <div className="data-actions">
-          <button type="button" className="button button-primary" onClick={exportBackup}><Download aria-hidden="true" /> JSON</button>
-          <button type="button" className="button button-secondary" onClick={exportCsv}><Download aria-hidden="true" /> CSV</button>
-          <button type="button" className="button button-secondary" onClick={() => importInput.current?.click()}><Upload aria-hidden="true" /> Import</button>
-          <button type="button" className="button button-danger" onClick={resetAll}><RotateCcw aria-hidden="true" /> Reset</button>
-          <input ref={importInput} className="sr-only" tabIndex={-1} type="file" accept="application/json,.json" aria-label="Choose a Daymark JSON backup" onChange={(event) => event.target.files?.[0] && void importBackup(event.target.files[0])} />
+          <button type="button" className="button button-primary" onClick={exportBackup} disabled={!state.habits.length}><Download aria-hidden="true" /> Download backup</button>
+          <button type="button" className="button button-secondary" onClick={exportCsv} disabled={!entryCount}><Download aria-hidden="true" /> Export to spreadsheet</button>
+          <button type="button" className="button button-secondary" onClick={() => importInput.current?.click()}><Upload aria-hidden="true" /> Restore backup</button>
+          <button type="button" className="button button-danger" onClick={resetAll} disabled={!state.habits.length}><Trash2 aria-hidden="true" /> Delete everything</button>
+          <input ref={importInput} className="sr-only" tabIndex={-1} type="file" accept="application/json,.json" aria-label="Choose a Daymark backup file" onChange={(event) => event.target.files?.[0] && void importBackup(event.target.files[0])} />
         </div>
         {dataMessage && <p className="data-message" role="status">{dataMessage}</p>}
+      </section>
+
+      <section className={`panel sync-panel sync-panel-${sync.status}`} aria-labelledby="profile-sync-title" aria-busy={authAction !== null || sync.status === 'syncing'}>
+        <div className="sync-panel-main">
+          <div className="sync-panel-heading">
+            <h2 id="profile-sync-title">Sync</h2>
+            {sync.user && <span className={`sync-state-pill sync-state-${sync.status}`} aria-live="polite"><SyncIcon aria-hidden="true" /> {syncPresentation.label}</span>}
+          </div>
+
+          {sync.user && (
+            <div className="sync-account-row">
+              <div className="sync-account">
+                {sync.user.photoURL
+                  ? <img src={sync.user.photoURL} alt="" referrerPolicy="no-referrer" />
+                  : <span className="sync-avatar-fallback"><UserRound aria-hidden="true" /></span>}
+                <div><span>Google account</span><strong>{signedInName}</strong><small>{sync.user.email}</small></div>
+              </div>
+              <div className="sync-timestamp"><span>Last synced</span><strong>{formatSyncTime(sync.lastSyncedAt)}</strong></div>
+            </div>
+          )}
+
+          {(sync.message || !sync.user) && (
+            <p className="sync-detail" role="status">{sync.message ?? 'Sync between devices is only set up for the site owner.'}</p>
+          )}
+        </div>
+        <div className="sync-panel-action">
+          {sync.user ? (
+            <button type="button" className="button button-secondary" onClick={() => void startSignOut()} disabled={authAction !== null}>
+              {authAction === 'sign-out' ? <LoaderCircle className="spin" aria-hidden="true" /> : <LogOut aria-hidden="true" />}
+              {authAction === 'sign-out' ? 'Finishing sync…' : 'Sign out'}
+            </button>
+          ) : (
+            <button type="button" className="button button-secondary" onClick={() => void startSignIn()} disabled={authAction !== null || sync.status === 'offline'}>
+              {authAction === 'sign-in' ? <LoaderCircle className="spin" aria-hidden="true" /> : <LogIn aria-hidden="true" />}
+              {authAction === 'sign-in' ? 'Opening Google…' : 'Owner sign-in'}
+            </button>
+          )}
+        </div>
       </section>
 
       {editor && (

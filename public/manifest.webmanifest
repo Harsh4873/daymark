@@ -1,7 +1,7 @@
 {
   "name": "Daymark",
   "short_name": "Daymark",
-  "description": "Habit tracking with streaks, reviews and a year heatmap.",
+  "description": "Track daily, weekly and monthly habits, with streaks and a year of history.",
   "id": "/daymark/",
   "start_url": "/daymark/#daily",
   "scope": "/daymark/",

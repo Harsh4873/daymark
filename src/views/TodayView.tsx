@@ -12,6 +12,7 @@ import {
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { addDays, formatFullDate, getWeekDays, isAfterDate, isSameDate, isToday, toDateKey } from '../dates';
 import {
+  formatNumber,
   formatValue,
   getDaySnapshot,
   getEntry,
@@ -23,6 +24,8 @@ import {
   reachedMilestone,
   type HabitDayAttention,
 } from '../metrics';
+import { createHabit, QUICK_STARTS } from '../habitTemplates';
+import { HabitGlyph } from '../icons';
 import type { Habit, TimeSlot, TrackerState } from '../model';
 import { commitDraftAmount, type TrackerStore } from '../store';
 import { useSwipeNavigation } from '../useSwipe';
@@ -46,7 +49,9 @@ interface TodayViewProps extends EntryActions {
   habits: Habit[];
   date: Date;
   setDate: (date: Date) => void;
+  hasHabits: boolean;
   onManageHabits: () => void;
+  onAddHabit: (habit: Habit) => void;
   openHabitDetail: (habit: Habit) => void;
 }
 
@@ -136,18 +141,18 @@ function HabitRow({
   }, [habit.id]);
 
   const statusLine = entry?.skipped
-    ? 'Skipped, not counted in consistency'
+    ? 'Skipped, so your streak is safe'
     : !progress.eligible && habit.period !== 'day'
-      ? `First ${habit.period}: activity counts, consistency does not`
+      ? `You started partway through this ${habit.period}, so your streak starts next ${habit.period}`
       : habit.direction === 'atMost'
         ? progress.hasEntry
           ? progress.value <= progress.target
             ? `Within the ${habit.period} limit`
             : `Over the ${habit.period} limit`
-          : 'Log the actual amount'
+          : 'Enter how much you did'
         : progress.complete
-          ? `Goal met for this ${habit.period === 'day' ? 'day' : habit.period}`
-          : `${Math.round(progress.ratio * 100)}% of the ${habit.period} goal`;
+          ? `Goal met for this ${habit.period}`
+          : `${Math.round(progress.ratio * 100)}% of the goal`;
 
   function quickCheck() {
     if (!dayChecked) buzz();
@@ -205,7 +210,7 @@ function HabitRow({
                 ? 'skipped'
                 : habit.metric === 'check' && habit.period === 'day'
                   ? dayChecked ? 'done' : 'not yet'
-                  : `${formatValue(displayValue, habit)} / ${formatValue(progress.target, habit)}`}
+                  : `${formatNumber(displayValue)} of ${formatValue(progress.target, habit)}`}
             </small>
           </span>
         </span>
@@ -286,18 +291,18 @@ function HabitRow({
             <textarea
               value={entry?.note ?? ''}
               onChange={(event) => setEntryNote(habit.id, dateKey, event.target.value)}
-              placeholder="A cue, win, obstacle, or detail worth remembering…"
+              placeholder="Add a note"
               rows={2}
             />
           </label>
           <div className="habit-row-detail-actions">
             <button type="button" className="quiet-action" onClick={() => { toggleSkip(habit.id, dateKey); onRelease(habit.id); }}>
               <SkipForward aria-hidden="true" />
-              <span>{entry?.skipped ? 'Unskip' : 'Skip today'}</span>
+              <span>{entry?.skipped ? 'Undo skip' : 'Skip this day'}</span>
             </button>
             <button type="button" className="quiet-action" onClick={() => openHabitDetail(habit)}>
               <ChevronRight aria-hidden="true" />
-              <span>Full history</span>
+              <span>History</span>
             </button>
           </div>
         </div>
@@ -311,7 +316,9 @@ export function TodayView({
   habits,
   date,
   setDate,
+  hasHabits,
   onManageHabits,
+  onAddHabit,
   openHabitDetail,
   ...actions
 }: TodayViewProps) {
@@ -412,11 +419,31 @@ export function TodayView({
     );
   }
 
+  if (!hasHabits) {
+    return (
+      <div className="view-shell today-view">
+        <ViewHeader title="Start a habit" sub="Check it off here each day. Your streaks and history build up as you go." />
+        <div className="quick-start-grid">
+          {QUICK_STARTS.map((template) => (
+            <button type="button" key={template.label} onClick={() => onAddHabit(createHabit(template.habit))}>
+              <span className="quick-start-icon"><HabitGlyph icon={template.habit.icon ?? 'activity'} /></span>
+              <span><strong>{template.label}</strong><small>{template.copy}</small></span>
+              <Plus aria-hidden="true" />
+            </button>
+          ))}
+        </div>
+        <button type="button" className="button button-primary start-own" onClick={() => onAddHabit(createHabit())}>
+          <Plus aria-hidden="true" /> Make your own
+        </button>
+      </div>
+    );
+  }
+
   return (
     <div className="view-shell today-view" {...swipe}>
       <ViewHeader
         title={dateIsToday ? 'Today' : date.toLocaleDateString('en-US', { weekday: 'long' })}
-        sub={`${formatFullDate(date)}: ${unsettled.length} left, ${satisfied.length} done${snapshot.skipped ? `, ${snapshot.skipped} skipped` : ''}`}
+        sub={`${formatFullDate(date)}. ${unsettled.length} left, ${satisfied.length} done${snapshot.skipped ? `, ${snapshot.skipped} skipped` : ''}`}
       >
         <ProgressRing value={ringScore} size="small">
           <strong>{Math.round(ringScore * 100)}%</strong>
@@ -460,17 +487,16 @@ export function TodayView({
       {eligible.length === 0 ? (
         <EmptyState
           icon={<CheckCircle2 aria-hidden="true" />}
-          title="Nothing scheduled"
-          copy="A rest day, or room for a new habit."
-          action={<button type="button" className="button button-primary" onClick={onManageHabits}>Manage habits</button>}
+          title="Nothing due"
+          copy="None of your habits are scheduled for this day."
+          action={<button type="button" className="button button-secondary" onClick={onManageHabits}>Your habits</button>}
         />
       ) : (
         <>
           {dayComplete && (
             <div className="day-complete" role="status">
               <CheckCircle2 aria-hidden="true" />
-              <strong>Day complete</strong>
-              <span>{satisfied.length} goals, {Math.round(ringScore * 100)}%</span>
+              <strong>All done for today</strong>
             </div>
           )}
 
@@ -492,12 +518,11 @@ export function TodayView({
           })}
 
           {optional.length > 0 && (
-            <section className="checkin-section is-optional" aria-label="Flexible goals">
+            <section className="checkin-section is-optional" aria-label="Weekly and monthly goals">
               <div className="slot-label">
-                <h2>When you can</h2>
+                <h2>This week or month</h2>
                 <small>{optional.length}</small>
               </div>
-              <p className="optional-note">Weekly and monthly goals stay off today's remaining count.</p>
               <div className="habit-row-list">
                 {optional.map(renderRow)}
               </div>

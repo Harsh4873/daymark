@@ -176,7 +176,7 @@ export function HabitDetail({ habit, state, onClose, onEdit, openDay }: HabitDet
             <div className="detail-stat detail-stat-accent">
               <span>Strength</span>
               <strong>{Math.round(strength * 100)}%</strong>
-              <small className={strengthDelta >= 0 ? 'delta-up' : 'delta-down'}>{strengthDelta >= 0 ? '+' : ''}{strengthDelta} past 30d</small>
+              <small className={strengthDelta >= 0 ? 'delta-up' : 'delta-down'}>{strengthDelta >= 0 ? '+' : ''}{strengthDelta} in 30 days</small>
             </div>
             <div className="detail-stat">
               <span>Current streak</span>
@@ -186,19 +186,21 @@ export function HabitDetail({ habit, state, onClose, onEdit, openDay }: HabitDet
             <div className="detail-stat">
               <span>Best streak</span>
               <strong>{stats.bestStreak}</strong>
-              <small>{stats.periods} periods tracked</small>
+              <small>{habit.period}{stats.bestStreak === 1 ? '' : 's'}</small>
             </div>
             <div className="detail-stat">
-              <span>Consistency</span>
+              <span>Goals met</span>
               <strong>{Math.round(stats.consistency * 100)}%</strong>
-              <small>all-time</small>
+              <small>of {stats.periods} {habit.period}{stats.periods === 1 ? '' : 's'}</small>
             </div>
             <div className="detail-stat">
               <span>Total</span>
               <strong>{habit.metric === 'check' ? formatNumber(stats.total) : formatValue(stats.total, habit)}</strong>
-              <small>lifetime</small>
+              <small>since you started</small>
             </div>
           </div>
+
+          <p className="strength-note">Strength counts recent days more, so one missed day doesn’t undo months of work.</p>
 
           <div className="milestone-row" aria-label="Streak milestones">
             {STREAK_MILESTONES.map((milestone) => (
@@ -209,7 +211,7 @@ export function HabitDetail({ habit, state, onClose, onEdit, openDay }: HabitDet
                 <Medal aria-hidden="true" /> {milestone}
               </span>
             ))}
-            {upcoming && <small>next at {upcoming} {habit.period}s</small>}
+            {upcoming && <small>Next: {upcoming} {habit.period}s</small>}
           </div>
 
           <div className="detail-heatmap">
@@ -229,10 +231,10 @@ export function HabitDetail({ habit, state, onClose, onEdit, openDay }: HabitDet
                     const label = future
                       ? `${formatCompactDate(day)}, future day`
                       : mark.off
-                        ? `${formatCompactDate(day)}, off schedule`
+                        ? `${formatCompactDate(day)}, not due`
                         : mark.skipped
                           ? `${formatCompactDate(day)}, skipped`
-                          : `${formatCompactDate(day)}: ${Math.round((mark.ratio ?? 0) * 100)} percent`;
+                          : `${formatCompactDate(day)}: ${Math.round((mark.ratio ?? 0) * 100)}%`;
                     return (
                       <button
                         type="button"
