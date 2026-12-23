@@ -168,7 +168,7 @@ export default function App() {
     return (
       <div className="loading-screen" role="status">
         <DaymarkLogo />
-        <span>Opening your local-first record…</span>
+        <span>Loading…</span>
       </div>
     );
   }
@@ -202,7 +202,7 @@ export default function App() {
       <header className="app-header">
         <a className="brand-link" href="#daily" aria-label="Daymark daily view">
           <DaymarkLogo />
-          <span><strong>Daymark</strong><small>harsh.bet / daymark</small></span>
+          <span><strong>Daymark</strong></span>
         </a>
 
         <nav className="desktop-nav" aria-label="Daymark views">
@@ -234,7 +234,7 @@ export default function App() {
       {sync.conflict && (
         <div className="storage-warning" role="alert">
           <CircleAlert aria-hidden="true" />
-          <span>{sync.message ?? 'This device holds entries the synced record does not have. Nothing was deleted — choose what to keep.'}</span>
+          <span>{sync.message ?? 'This device holds entries the synced record does not have. Nothing was deleted. Choose what to keep.'}</span>
           <button type="button" onClick={() => navigate('profile')}>Choose what to keep</button>
         </div>
       )}
@@ -312,7 +312,7 @@ export default function App() {
       )}
 
       <footer className="app-footer">
-        <span>{sync.user ? <Cloud aria-hidden="true" /> : <HardDrive aria-hidden="true" />} Local-first{sync.user ? ' + private sync' : ' storage'}</span>
+        <span>{sync.user ? <Cloud aria-hidden="true" /> : <HardDrive aria-hidden="true" />} Saved on this device{sync.user ? ' and synced' : ''}</span>
         <div className="footer-links">
           <a href={`${import.meta.env.BASE_URL}documentation/`}><BookOpen aria-hidden="true" /> Docs</a>
           <button type="button" onClick={() => navigate('profile')}><Settings2 aria-hidden="true" /> Data + settings</button>

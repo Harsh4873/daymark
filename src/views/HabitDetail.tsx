@@ -162,7 +162,7 @@ export function HabitDetail({ habit, state, onClose, onEdit, openDay }: HabitDet
             <HabitBadge habit={habit} />
             <div>
               <h2 id="habit-detail-title">{habit.name}</h2>
-              <span>{habit.category} · {scheduleLabel(habit)} · {goalLabel(habit)}</span>
+              <span>{habit.category}, {scheduleLabel(habit)}, {goalLabel(habit)}</span>
             </div>
           </div>
           <div className="habit-detail-header-actions">
@@ -272,7 +272,7 @@ export function HabitDetail({ habit, state, onClose, onEdit, openDay }: HabitDet
               <h3>Recent notes</h3>
               {recentNotes.map(({ dateKey, entry }) => (
                 <button type="button" className="detail-note" key={dateKey} onClick={() => openDay(fromDateKey(dateKey))}>
-                  <span>{formatCompactDate(fromDateKey(dateKey))}{hasLoggedValue(entry) ? ` · ${formatValue(entry!.value, habit)}` : ''}</span>
+                  <span>{formatCompactDate(fromDateKey(dateKey))}{hasLoggedValue(entry) ? `, ${formatValue(entry!.value, habit)}` : ''}</span>
                   <p>{entry!.note}</p>
                 </button>
               ))}

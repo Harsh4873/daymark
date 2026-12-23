@@ -154,7 +154,6 @@ export function ViewHeader({ title, sub, children }: { title: string; sub?: Reac
 }
 
 export function DateSwitcher({
-  eyebrow,
   label,
   onPrevious,
   onNext,
@@ -162,7 +161,6 @@ export function DateSwitcher({
   onToday,
   compact = false,
 }: {
-  eyebrow: string;
   label: string;
   onPrevious: () => void;
   onNext: () => void;
@@ -173,7 +171,6 @@ export function DateSwitcher({
   return (
     <div className={compact ? 'date-switcher date-switcher-compact' : 'date-switcher'}>
       <div>
-        {!compact && <span>{eyebrow}</span>}
         <strong>{label}</strong>
       </div>
       <div className="date-switcher-actions">

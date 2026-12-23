@@ -87,11 +87,10 @@ export function MonthView({ state, habits, date, setDate, openDay }: MonthViewPr
     <div className="view-shell review-view month-view" {...swipe}>
       <ViewHeader
         title="Month"
-        sub={`${activeDays} active of ${actualDays.length} elapsed days · ${totalLogs} check-ins`}
+        sub={`${activeDays} active of ${actualDays.length} elapsed days, ${totalLogs} check-ins`}
       >
         <DateSwitcher
           compact
-          eyebrow="Calendar month"
           label={formatMonthYear(date)}
           onPrevious={() => setDate(addMonths(date, -1))}
           onNext={() => setDate(addMonths(date, 1))}
@@ -181,7 +180,7 @@ export function MonthView({ state, habits, date, setDate, openDay }: MonthViewPr
               <article key={habit.id} style={habitStyle(habit)}>
                 <HabitBadge habit={habit} />
                 <div className="habit-month-copy">
-                  <span><strong>{habit.name}</strong><small>{habit.category} · {habit.period} goal</small></span>
+                  <span><strong>{habit.name}</strong><small>{habit.category}, {habit.period} goal</small></span>
                   <ProgressBar value={result.ratio} color={habit.color} label={`${habit.name} monthly goal completion`} />
                 </div>
                 <div className="habit-month-value">

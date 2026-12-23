@@ -128,7 +128,7 @@ function describeConflictMessage(conflict: GenerationConflict) {
       ? ` from ${conflict.earliestUnsyncedDate}`
       : ` from ${conflict.earliestUnsyncedDate} to ${conflict.latestUnsyncedDate}`
     : '';
-  return `The synced record was replaced on another device. This device still holds ${held}${span} that the synced record does not have. Nothing was deleted — choose what to keep in Profile → Sync.`;
+  return `The synced record was replaced on another device. This device still holds ${held}${span} that the synced record does not have. Nothing was deleted. Choose what to keep under Sync in Profile.`;
 }
 
 function timestampOrder(left: string, right: string) {
@@ -843,7 +843,7 @@ export function useDaymarkSync(store: TrackerStore): DaymarkSync {
         if (!pendingConflict) pendingConflict = parked;
         setConflict(parked.summary);
         setStatus('action-needed');
-        setMessage(`${friendlySyncError(error)} This device’s copy is untouched — try again.`);
+        setMessage(`${friendlySyncError(error)} This device’s copy is untouched. Try again.`);
       }
     }
     resolveConflictRef.current = resolveConflictNow;

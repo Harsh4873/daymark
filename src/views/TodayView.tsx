@@ -136,9 +136,9 @@ function HabitRow({
   }, [habit.id]);
 
   const statusLine = entry?.skipped
-    ? 'Skipped — excluded from consistency'
+    ? 'Skipped, not counted in consistency'
     : !progress.eligible && habit.period !== 'day'
-      ? `Ramp-up ${habit.period} — activity counts, consistency does not`
+      ? `First ${habit.period}: activity counts, consistency does not`
       : habit.direction === 'atMost'
         ? progress.hasEntry
           ? progress.value <= progress.target
@@ -416,14 +416,13 @@ export function TodayView({
     <div className="view-shell today-view" {...swipe}>
       <ViewHeader
         title={dateIsToday ? 'Today' : date.toLocaleDateString('en-US', { weekday: 'long' })}
-        sub={`${formatFullDate(date)} · ${unsettled.length} left · ${satisfied.length} done${snapshot.skipped ? ` · ${snapshot.skipped} skipped` : ''}`}
+        sub={`${formatFullDate(date)}: ${unsettled.length} left, ${satisfied.length} done${snapshot.skipped ? `, ${snapshot.skipped} skipped` : ''}`}
       >
         <ProgressRing value={ringScore} size="small">
           <strong>{Math.round(ringScore * 100)}%</strong>
         </ProgressRing>
         <DateSwitcher
           compact
-          eyebrow="Selected day"
           label={dateIsToday ? 'Today' : date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}
           onPrevious={() => setDate(addDays(date, -1))}
           onNext={() => setDate(addDays(date, 1))}
@@ -471,7 +470,7 @@ export function TodayView({
             <div className="day-complete" role="status">
               <CheckCircle2 aria-hidden="true" />
               <strong>Day complete</strong>
-              <span>{satisfied.length} goals · {Math.round(ringScore * 100)}%</span>
+              <span>{satisfied.length} goals, {Math.round(ringScore * 100)}%</span>
             </div>
           )}
 

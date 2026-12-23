@@ -99,18 +99,17 @@ export function WeekView({ state, habits, date, setDate, openDay, openHabitDetai
 
   function dayLabel(item?: { day: Date; snapshot: { score: number } }) {
     if (!item) return '—';
-    return `${item.day.toLocaleDateString('en-US', { weekday: 'short' })} · ${Math.round(item.snapshot.score * 100)}%`;
+    return `${item.day.toLocaleDateString('en-US', { weekday: 'short' })}, ${Math.round(item.snapshot.score * 100)}%`;
   }
 
   return (
     <div className="view-shell review-view week-view" {...swipe}>
       <ViewHeader
         title="Week"
-        sub={`${goalsMet}/${goalsDue} goals met · ${activeDays}/${elapsedSnapshots.length} active days`}
+        sub={`${goalsMet}/${goalsDue} goals met, ${activeDays}/${elapsedSnapshots.length} active days`}
       >
         <DateSwitcher
           compact
-          eyebrow="Seven-day window"
           label={formatDateRange(weekDays[0], weekDays[6])}
           onPrevious={() => setDate(addDays(date, -7))}
           onNext={() => setDate(addDays(date, 7))}

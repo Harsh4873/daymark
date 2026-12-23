@@ -193,7 +193,7 @@ export function YearView({ state, habits, date, setDate, openDay, openHabitDetai
     <div className="view-shell review-view year-view" {...swipe}>
       <ViewHeader
         title="Year"
-        sub={`${activeDays} active days · ${perfectDays} perfect`}
+        sub={`${activeDays} active days, ${perfectDays} perfect`}
       />
 
       <div className="year-toolbar">
@@ -339,7 +339,7 @@ export function YearView({ state, habits, date, setDate, openDay, openHabitDetai
           </div>
           <div className="selected-day-score">
             <strong>{Math.round(selectedSnapshot.score * 100)}%</strong>
-            <span>{selectedSnapshot.logged} entries · {selectedSnapshot.completed} goals met</span>
+            <span>{selectedSnapshot.logged} entries, {selectedSnapshot.completed} goals met</span>
           </div>
           {selectedHabits.length ? (
             <div className="selected-day-list">

@@ -356,7 +356,7 @@ export function HabitEditor({ initial, measurementLocked, onClose, onSave }: {
 
           <div className="habit-preview" style={habitStyle(habit)}>
             <span className="preview-icon"><HabitGlyph icon={habit.icon} /></span>
-            <div><span>Goal preview</span><strong>{habit.name || 'Untitled habit'}</strong><small>{goalLabel(habit)} · {scheduleLabel(habit)}</small></div>
+            <div><span>Goal preview</span><strong>{habit.name || 'Untitled habit'}</strong><small>{goalLabel(habit)}, {scheduleLabel(habit)}</small></div>
             <ChevronRight aria-hidden="true" />
           </div>
 
@@ -613,7 +613,7 @@ export function ProfileView({
     <div className="view-shell profile-view">
       <ViewHeader
         title="Profile"
-        sub={`${active.length} active habits · ${entryCount} lifetime entries`}
+        sub={`${active.length} active habits, ${entryCount} lifetime entries`}
       >
         <button type="button" className="button button-primary" onClick={() => setEditor({ habit: createHabit(), locked: false })}><Plus aria-hidden="true" /> New habit</button>
       </ViewHeader>
@@ -729,7 +729,7 @@ export function ProfileView({
                 <span className="habit-order">{String(index + 1).padStart(2, '0')}</span>
                 <HabitBadge habit={habit} />
                 <button type="button" className="library-habit-copy" onClick={() => openHabitDetail(habit)} aria-label={`Open ${habit.name} history`}>
-                  <span><strong>{habit.name}</strong><small>{habit.category} · {scheduleLabel(habit)}</small></span>
+                  <span><strong>{habit.name}</strong><small>{habit.category}, {scheduleLabel(habit)}</small></span>
                   <div><ProgressBar value={stats.consistency} color={habit.color} label={`${habit.name} consistency`} /><small>{Math.round(stats.consistency * 100)}% consistency</small></div>
                 </button>
                 <div className="library-goal"><span>Goal</span><strong>{goalLabel(habit)}</strong></div>
@@ -767,7 +767,7 @@ export function ProfileView({
         </div>
         <div className="data-facts">
           <span><Database aria-hidden="true" /> {storageMode === 'indexeddb' ? 'IndexedDB mirror' : 'localStorage mirror'}</span>
-          <span>{entryCount} entries · {state.habits.length} habits</span>
+          <span>{entryCount} entries, {state.habits.length} habits</span>
           <span>Last backup: {state.profile.lastBackupAt ? new Date(state.profile.lastBackupAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : 'never'}</span>
         </div>
         <div className="data-actions">

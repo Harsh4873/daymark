@@ -5,7 +5,7 @@
  * navigations are not stored. Hashed build assets stay cache-first, and a
  * successful navigation drops hashes the new shell no longer references.
  */
-const CACHE = 'daymark-shell-v2';
+const CACHE = 'daymark-shell-v3';
 
 function rememberNavigation(response) {
   if (!response.ok || response.type !== 'basic') return Promise.resolve();

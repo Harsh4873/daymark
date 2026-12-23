@@ -67,7 +67,7 @@ jobs:
           test -f dist/index.html
           test -f dist/favicon.svg
           test -f dist/apple-touch-icon.png
-          test -f dist/social-card.svg
+          test -f dist/social-card.png
           test -d dist/assets
           find dist/assets -type f -name '*.js' -print -quit | grep -q .
           find dist/assets -type f -name '*.css' -print -quit | grep -q .
