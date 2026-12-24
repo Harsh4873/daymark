@@ -65,7 +65,7 @@ jobs:
         run: |
           set -euo pipefail
           test -f dist/index.html
-          test -f dist/favicon.svg
+          test -f dist/favicon.png
           test -f dist/apple-touch-icon.png
           test -f dist/social-card.png
           test -d dist/assets
@@ -73,8 +73,8 @@ jobs:
           find dist/assets -type f -name '*.css' -print -quit | grep -q .
           grep -Fq 'src="/daymark/assets/' dist/index.html
           grep -Fq 'href="/daymark/assets/' dist/index.html
-          grep -Fq 'href="/daymark/favicon.svg"' dist/index.html
-          grep -Fq 'href="/daymark/apple-touch-icon.png"' dist/index.html
+          grep -Fq 'href="/daymark/favicon.png"' dist/index.html
+          grep -Fq 'href="/daymark/apple-touch-icon.png?v=2"' dist/index.html
           grep -Fq 'href="https://harsh.bet/daymark/"' dist/index.html
           test ! -e CNAME
           test ! -e dist/CNAME

@@ -73,14 +73,7 @@ function rememberThemePreference(preference: ThemePreference | undefined) {
 }
 
 function DaymarkLogo() {
-  return (
-    <span className="daymark-logo" aria-hidden="true">
-      <i />
-      <i />
-      <i />
-      <i><CheckSquare2 /></i>
-    </span>
-  );
+  return <img className="daymark-logo" src={`${import.meta.env.BASE_URL}favicon.png`} alt="" width="42" height="42" />;
 }
 
 export default function App() {

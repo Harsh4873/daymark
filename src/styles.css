@@ -221,36 +221,10 @@ svg {
 }
 
 .daymark-logo {
-  display: grid;
+  display: block;
   flex: 0 0 auto;
-  grid-template-columns: repeat(2, 15px);
-  grid-template-rows: repeat(2, 15px);
-  gap: 4px;
-  padding: 7px;
-  border: 1px solid var(--line-strong);
-  border-radius: 12px;
-  background: var(--surface);
-}
-
-.daymark-logo i {
-  display: grid;
-  place-items: center;
-  border-radius: 4px;
-  background: var(--surface-3);
-}
-
-.daymark-logo i:first-child {
-  background: var(--green);
-}
-
-.daymark-logo i:last-child {
-  color: var(--coral);
-}
-
-.daymark-logo svg {
-  width: 12px;
-  height: 12px;
-  stroke-width: 2.5;
+  width: 42px;
+  height: 42px;
 }
 
 .desktop-nav {
@@ -4067,8 +4041,8 @@ main {
 
 @media (max-width: 430px) {
   .daymark-logo {
-    grid-template-columns: repeat(2, 13px);
-    grid-template-rows: repeat(2, 13px);
+    width: 38px;
+    height: 38px;
   }
 
   .theme-toggle {

@@ -140,12 +140,14 @@ function timestampOrder(left: string, right: string) {
   return left.localeCompare(right);
 }
 
-/** Installed apps and phone browsers cannot rely on a popup window. */
-function prefersRedirectSignIn() {
-  const nav = navigator as Navigator & { standalone?: boolean };
-  if (nav.standalone) return true;
-  if (window.matchMedia('(display-mode: standalone), (display-mode: fullscreen)').matches) return true;
-  return window.matchMedia('(pointer: coarse)').matches;
+/**
+ * The Google window is always tried first. The full-page version is only a
+ * fallback: Safari and Chrome keep the two sites' storage apart, so it can come
+ * back without the account.
+ */
+function needsFullPageSignIn(error: unknown) {
+  const code = typeof error === 'object' && error && 'code' in error ? String(error.code) : '';
+  return code.includes('popup-blocked') || code.includes('operation-not-supported');
 }
 
 function friendlySyncError(error: unknown) {
@@ -949,11 +951,14 @@ export function useDaymarkSync(store: TrackerStore): DaymarkSync {
     }
     try {
       await authPersistenceReady;
-      if (prefersRedirectSignIn()) {
+      let result;
+      try {
+        result = await signInWithPopup(firebaseAuth, googleProvider);
+      } catch (popupError) {
+        if (!needsFullPageSignIn(popupError)) throw popupError;
         await signInWithRedirect(firebaseAuth, googleProvider);
         return;
       }
-      const result = await signInWithPopup(firebaseAuth, googleProvider);
       const eligibility = await describeAccountEligibility(result.user);
       if (!eligibility.ok) {
         await firebaseSignOut(firebaseAuth);
