@@ -44,10 +44,13 @@ npm run build
 | `src/lists/` | Everything about lists: saving, sync, pasting, dragging, the timer |
 | `src/lists/today.ts` | Which tasks show up on Today, and where |
 | `public/documentation/` | The help page |
+| `integrations/gmail-inbox-sync/` | A Google Apps Script that turns emails from one sender into Inbox tasks |
 
 Habits sync to Firestore under `daymark_users/{vaultId}`, with one document per habit and per entry. A reset or restore gets a new generation id, so a device that was offline can't bring deleted habits back without asking.
 
 Lists sync under `slate_users/{vaultId}`, with one document per list and per task. The newest edit wins, and a deleted task stays behind as a marker so it can't come back from another device. They came from Slate, a to-do app that is now part of Daymark, and they keep its storage names (`slate-todo-state-v1` in the browser) so that lists made there open here as they are. `src/lists/planner.ts` copies unfinished goals from Planner, which Daymark also replaced.
+
+The Today page at harsh.bet/today reads the same saved habits and lists, so a change to how they are saved needs one in the `harsh4873.github.io` repository too. `tests/fixtures/saved-lists.json` is the copy both sides test against.
 
 `firestore.rules` is shared by several apps in the same Firebase project. Deploying it replaces the rules for all of them, so keep it identical across those repositories.
 
