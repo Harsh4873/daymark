@@ -1,7 +1,7 @@
 export type GoalPeriod = 'day' | 'week' | 'month';
 export type MetricType = 'check' | 'count' | 'duration' | 'quantity' | 'distance';
 export type GoalDirection = 'atLeast' | 'atMost';
-export type TimeSlot = 'morning' | 'anytime' | 'evening';
+export type TimeSlot = 'morning' | 'afternoon' | 'evening' | 'anytime';
 export type ThemePreference = 'dark' | 'light' | 'system';
 
 export type HabitIcon =

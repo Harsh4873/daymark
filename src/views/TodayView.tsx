@@ -3,14 +3,17 @@ import {
   CheckCircle2,
   ChevronDown,
   ChevronRight,
+  ClipboardPaste,
   Flame,
+  ListTodo,
   Medal,
   Minus,
   Plus,
   SkipForward,
 } from 'lucide-react';
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { addDays, formatFullDate, getWeekDays, isAfterDate, isSameDate, isToday, toDateKey } from '../dates';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { addDays, formatFullDate, getWeekDays, isAfterDate, isSameDate, toDateKey } from '../dates';
+import { SLOT_LABELS, TIME_SLOTS, type Daypart } from '../day-slots';
 import {
   formatNumber,
   formatValue,
@@ -22,12 +25,16 @@ import {
   getIntensityLevel,
   isHabitScheduledOn,
   reachedMilestone,
-  type HabitDayAttention,
 } from '../metrics';
 import { createHabit, QUICK_STARTS } from '../habitTemplates';
 import { HabitGlyph } from '../icons';
+import { finishedLast } from '../lists/order';
+import { getTasksFinishedOn, getTodayTasks, type TodayTask } from '../lists/today';
+import type { Lists } from '../lists/useLists';
 import type { Habit, TimeSlot, TrackerState } from '../model';
 import { commitDraftAmount, type TrackerStore } from '../store';
+import { useCurrentDaypart } from '../useDailyDate';
+import { useSettled } from '../useSettled';
 import { useSwipeNavigation } from '../useSwipe';
 import {
   DateSwitcher,
@@ -36,8 +43,12 @@ import {
   ProgressBar,
   ProgressRing,
   ViewHeader,
+  buzz,
   habitStyle,
+  listStyle,
 } from '../ui';
+import { AddTask } from './AddTask';
+import { TaskCheck, TaskDetails, TaskTimerButton, taskName } from './TaskParts';
 
 type EntryActions = Pick<
   TrackerStore,
@@ -49,31 +60,29 @@ interface TodayViewProps extends EntryActions {
   habits: Habit[];
   date: Date;
   setDate: (date: Date) => void;
+  todayKey: string;
+  lists: Lists;
   hasHabits: boolean;
   onManageHabits: () => void;
   onAddHabit: (habit: Habit) => void;
   openHabitDetail: (habit: Habit) => void;
 }
 
-const SLOT_LABELS: Record<TimeSlot, string> = {
-  morning: 'Morning',
-  anytime: 'Anytime',
-  evening: 'Evening',
-};
+/** The short grow on a row at the moment it gets finished. */
+function usePop(done: boolean) {
+  const [popped, setPopped] = useState(false);
+  const wasDone = useRef(done);
 
-function currentSlot(): TimeSlot {
-  const hour = new Date().getHours();
-  if (hour < 12) return 'morning';
-  if (hour >= 17) return 'evening';
-  return 'anytime';
-}
+  useEffect(() => {
+    const justFinished = done && !wasDone.current;
+    wasDone.current = done;
+    if (!justFinished) return;
+    setPopped(true);
+    const timeout = window.setTimeout(() => setPopped(false), 600);
+    return () => window.clearTimeout(timeout);
+  }, [done]);
 
-function buzz() {
-  try {
-    navigator.vibrate?.(12);
-  } catch {
-    // Vibration is a nice-to-have; some browsers throw on restricted contexts.
-  }
+  return popped;
 }
 
 function HabitRow({
@@ -82,9 +91,9 @@ function HabitRow({
   state,
   streak,
   settled,
+  expanded,
+  onExpand,
   openHabitDetail,
-  onHold,
-  onRelease,
   setEntryValue,
   incrementEntry,
   toggleCheck,
@@ -96,17 +105,13 @@ function HabitRow({
   state: TrackerState;
   streak: number;
   settled: boolean;
+  expanded: boolean;
+  onExpand: () => void;
   openHabitDetail: (habit: Habit) => void;
-  onHold: (habitId: string) => void;
-  onRelease: (habitId: string) => void;
 } & EntryActions) {
-  const [expanded, setExpanded] = useState(false);
-  const [popped, setPopped] = useState(false);
+  const popped = usePop(settled);
   const [amountDraft, setAmountDraft] = useState<string | null>(null);
   const amountBaseline = useRef('0');
-  const rowRef = useRef<HTMLElement>(null);
-  const releaseRef = useRef(onRelease);
-  releaseRef.current = onRelease;
   const dateKey = toDateKey(date);
   const entry = getEntry(state, habit.id, date);
   const progress = getHabitPeriodProgress(habit, date, state);
@@ -114,31 +119,6 @@ function HabitRow({
   const displayValue = habit.period === 'day' ? entry?.value ?? 0 : progress.value;
   const milestone = reachedMilestone(streak);
   const overCap = habit.direction === 'atMost' && progress.hasEntry && progress.value > progress.target;
-  const prevSettled = useRef(settled);
-
-  useEffect(() => {
-    const wasSettled = prevSettled.current;
-    prevSettled.current = settled;
-    if (settled && !wasSettled) {
-      setPopped(true);
-      const timeout = window.setTimeout(() => setPopped(false), 600);
-      return () => window.clearTimeout(timeout);
-    }
-  }, [settled]);
-
-  useEffect(() => {
-    function onDocumentPointerUp() {
-      // Release after the click, including when the gesture ends on this row.
-      // The pin only has to hold the section steady between pointerdown and click.
-      window.setTimeout(() => releaseRef.current(habit.id), 0);
-    }
-    document.addEventListener('pointerup', onDocumentPointerUp);
-    document.addEventListener('pointercancel', onDocumentPointerUp);
-    return () => {
-      document.removeEventListener('pointerup', onDocumentPointerUp);
-      document.removeEventListener('pointercancel', onDocumentPointerUp);
-    };
-  }, [habit.id]);
 
   const statusLine = entry?.skipped
     ? 'Skipped, so your streak is safe'
@@ -157,33 +137,22 @@ function HabitRow({
   function quickCheck() {
     if (!dayChecked) buzz();
     toggleCheck(habit.id, dateKey);
-    onRelease(habit.id);
   }
 
   function quickAdd() {
     if (!settled) buzz();
     incrementEntry(habit.id, dateKey, habit.increment);
-    onRelease(habit.id);
   }
 
   return (
     <article
-      ref={rowRef}
       className={`habit-row${settled ? ' is-complete' : ''}${entry?.skipped ? ' is-skipped' : ''}${popped ? ' just-completed' : ''}`}
       style={habitStyle(habit)}
-      onFocus={() => onHold(habit.id)}
-      onPointerDown={() => onHold(habit.id)}
-      onBlur={(event) => {
-        const row = event.currentTarget;
-        window.setTimeout(() => {
-          if (!row.isConnected || !row.contains(document.activeElement)) onRelease(habit.id);
-        }, 0);
-      }}
     >
       <button
         type="button"
         className="habit-row-main"
-        onClick={() => setExpanded((open) => !open)}
+        onClick={onExpand}
         aria-expanded={expanded}
         aria-label={`${habit.name}: ${statusLine}. ${expanded ? 'Collapse' : 'Expand'} details.`}
       >
@@ -245,7 +214,7 @@ function HabitRow({
           <span className="habit-row-status">{statusLine}</span>
           {habit.metric !== 'check' && (
             <div className="value-stepper" aria-label={`Log ${habit.name}`}>
-              <button type="button" onClick={() => { incrementEntry(habit.id, dateKey, -habit.increment); onRelease(habit.id); }} aria-label={`Subtract ${habit.increment} ${habit.unit}`}>
+              <button type="button" onClick={() => incrementEntry(habit.id, dateKey, -habit.increment)} aria-label={`Subtract ${habit.increment} ${habit.unit}`}>
                 <Minus aria-hidden="true" />
               </button>
               <label>
@@ -281,7 +250,7 @@ function HabitRow({
                 />
                 <small>{habit.unit}</small>
               </label>
-              <button type="button" onClick={() => { incrementEntry(habit.id, dateKey, habit.increment); onRelease(habit.id); }} aria-label={`Add ${habit.increment} ${habit.unit}`}>
+              <button type="button" onClick={() => incrementEntry(habit.id, dateKey, habit.increment)} aria-label={`Add ${habit.increment} ${habit.unit}`}>
                 <Plus aria-hidden="true" />
               </button>
             </div>
@@ -296,7 +265,7 @@ function HabitRow({
             />
           </label>
           <div className="habit-row-detail-actions">
-            <button type="button" className="quiet-action" onClick={() => { toggleSkip(habit.id, dateKey); onRelease(habit.id); }}>
+            <button type="button" className="quiet-action" onClick={() => toggleSkip(habit.id, dateKey)}>
               <SkipForward aria-hidden="true" />
               <span>{entry?.skipped ? 'Undo skip' : 'Skip this day'}</span>
             </button>
@@ -311,28 +280,98 @@ function HabitRow({
   );
 }
 
+function TaskCard({ item, lists, inList = false }: { item: TodayTask; lists: Lists; inList?: boolean }) {
+  const { task, list, done } = item;
+  const popped = usePop(done);
+
+  return (
+    <article
+      className={`habit-row task-card${inList ? ' is-compact' : ''}${done ? ' is-complete' : ''}${popped ? ' just-completed' : ''}`}
+      style={listStyle(list)}
+    >
+      <button
+        type="button"
+        className="habit-row-main"
+        onClick={() => lists.openDialog({ type: 'task', taskId: task.id })}
+        aria-haspopup="dialog"
+      >
+        {!inList && <span className="habit-badge"><ListTodo aria-hidden="true" /></span>}
+        <span className="habit-row-copy">
+          <strong className="task-name">{taskName(task)}</strong>
+          <TaskDetails task={task} done={done} list={inList ? undefined : list} />
+        </span>
+      </button>
+      <TaskTimerButton task={task} done={done} lists={lists} />
+      <TaskCheck
+        task={task}
+        done={done}
+        onToggle={() => {
+          if (!done) buzz();
+          lists.toggleTask(task.id);
+        }}
+      />
+    </article>
+  );
+}
+
+function SectionHeading({ children, now = false, done, total, onAdd, addLabel }: {
+  children: ReactNode;
+  now?: boolean;
+  done: number;
+  total: number;
+  onAdd?: () => void;
+  addLabel?: string;
+}) {
+  return (
+    <div className={now ? 'slot-label is-now' : 'slot-label'}>
+      <h2>{children}</h2>
+      {now && <span>now</span>}
+      <i aria-hidden="true" />
+      {total > 0 && <small>{done} of {total}</small>}
+      {onAdd && (
+        <button type="button" className="slot-add" onClick={onAdd} aria-label={addLabel} title={addLabel}>
+          <Plus aria-hidden="true" />
+        </button>
+      )}
+    </div>
+  );
+}
+
 export function TodayView({
   state,
   habits,
   date,
   setDate,
+  todayKey,
+  lists,
   hasHabits,
   onManageHabits,
   onAddHabit,
   openHabitDetail,
   ...actions
 }: TodayViewProps) {
-  const [doneOpen, setDoneOpen] = useState(false);
-  const [pins, setPins] = useState<Map<string, 'open' | 'done' | 'optional'>>(new Map());
+  // The section with an open "Add a task" row: a part of the day, or a list id.
+  const [adding, setAdding] = useState<string | null>(null);
+  // The habits that are open for editing, and whether each was below the open ones by then.
+  const [expanded, setExpanded] = useState<ReadonlyMap<string, boolean>>(new Map());
+  const nowSlot = useCurrentDaypart();
+  const dateKey = toDateKey(date);
+  const dateIsToday = dateKey === todayKey;
   const eligible = habits.filter((habit) => isHabitScheduledOn(habit, date));
   const snapshot = getDaySnapshot(state, date, habits);
-  const dateIsToday = isToday(date);
-  const dateKey = toDateKey(date);
   const activeStats = useMemo(
     () => habits.map((habit) => ({ habit, stats: getHabitStats(habit, state, date) })),
     [habits, state, date],
   );
   const streakByHabit = new Map(activeStats.map(({ habit, stats }) => [habit.id, stats.currentStreak]));
+  const tasks = useMemo(
+    () => (dateIsToday ? getTodayTasks(lists.state, todayKey) : null),
+    [lists.state, todayKey, dateIsToday],
+  );
+  const finishedTasks = useMemo(
+    () => (dateIsToday ? [] : getTasksFinishedOn(lists.state, dateKey)),
+    [lists.state, dateKey, dateIsToday],
+  );
   const stripDays = getWeekDays(date, state.profile.weekStartsOn);
   const swipe = useSwipeNavigation(
     () => setDate(addDays(date, -1)),
@@ -340,102 +379,115 @@ export function TodayView({
   );
 
   useEffect(() => {
-    setPins(new Map());
+    setAdding(null);
+    setExpanded(new Map());
   }, [dateKey]);
 
-  function attentionFor(habit: Habit): HabitDayAttention {
-    return getHabitDayAttention(habit, date, state);
+  function isSkipped(habit: Habit) {
+    return Boolean(getEntry(state, habit.id, date)?.skipped);
   }
 
-  function classify(habit: Habit): 'open' | 'done' | 'optional' {
-    const attention = attentionFor(habit);
-    if (attention === 'open' || attention === 'optional') return attention;
-    if (habit.period !== 'day' && habit.direction !== 'atMost') {
-      const progress = getHabitPeriodProgress(habit, date, state);
-      if (!progress.complete && !getEntry(state, habit.id, date)?.skipped) return 'optional';
-    }
-    return 'done';
+  function isFinished(habit: Habit) {
+    if (getHabitDayAttention(habit, date, state) !== 'satisfied' || isSkipped(habit)) return false;
+    return habit.period === 'day' || habit.direction === 'atMost' || getHabitPeriodProgress(habit, date, state).complete;
   }
 
-  function holdHabit(habitId: string) {
-    const habit = eligible.find((item) => item.id === habitId);
-    if (!habit) return;
-    const section = classify(habit);
-    setPins((current) => {
-      if (current.has(habitId)) return current;
-      const next = new Map(current);
-      next.set(habitId, section);
-      return next;
-    });
+  const shownTasks = tasks
+    ? [...Object.values(tasks.slots).flat(), ...tasks.lists.flatMap((group) => group.tasks)]
+    : finishedTasks;
+  const settled = useSettled([
+    ...eligible.filter((habit) => isFinished(habit) || isSkipped(habit)).map((habit) => habit.id),
+    ...shownTasks.filter((item) => item.done).map((item) => item.task.id),
+  ], dateKey);
+
+  /** Finished rows go to the bottom of their section. One that is open for editing stays where it is. */
+  function isBelow(id: string) {
+    return expanded.get(id) ?? settled.has(id);
   }
 
-  function releaseHabit(habitId: string) {
-    setPins((current) => {
-      if (!current.has(habitId)) return current;
-      const next = new Map(current);
-      next.delete(habitId);
-      return next;
-    });
+  function toggleExpanded(id: string) {
+    const next = new Map(expanded);
+    if (!next.delete(id)) next.set(id, settled.has(id));
+    setExpanded(next);
   }
 
-  function sectionFor(habit: Habit) {
-    return pins.get(habit.id) ?? classify(habit);
-  }
+  const dailyHabits = eligible.filter((habit) => habit.period === 'day');
+  const flexibleHabits = eligible.filter((habit) => habit.period !== 'day');
+  const habitsLeft = eligible.filter((habit) => getHabitDayAttention(habit, date, state) === 'open').length;
+  const habitsDone = eligible.filter(isFinished).length;
+  const left = habitsLeft + (tasks?.left ?? 0);
+  const done = habitsDone + (tasks?.done ?? finishedTasks.length);
+  const taskTotal = tasks ? tasks.done + tasks.left : 0;
+  const ringTotal = snapshot.scheduled + taskTotal;
+  const ringScore = ringTotal > 0
+    ? (snapshot.score * snapshot.scheduled + (tasks?.done ?? 0)) / ringTotal
+    : habitsLeft === 0 && habitsDone > 0 ? 1 : 0;
+  const isEmpty = eligible.length === 0 && taskTotal === 0 && finishedTasks.length === 0;
 
-  const remaining = eligible.filter((habit) => sectionFor(habit) === 'open');
-  const optional = eligible.filter((habit) => sectionFor(habit) === 'optional');
-  const done = eligible.filter((habit) => sectionFor(habit) === 'done');
-  const unsettled = eligible.filter((habit) => attentionFor(habit) === 'open');
-  const satisfied = eligible.filter((habit) => {
-    if (attentionFor(habit) !== 'satisfied' || getEntry(state, habit.id, date)?.skipped) return false;
-    if (habit.period !== 'day' && habit.direction !== 'atMost' && !getHabitPeriodProgress(habit, date, state).complete) return false;
-    return true;
-  });
-  const dailyDue = eligible.filter((habit) => habit.period === 'day');
-  const dayComplete = dailyDue.length > 0
-    && unsettled.length === 0
-    && dailyDue.every((habit) => attentionFor(habit) === 'satisfied');
-  const ringScore = snapshot.scheduled > 0
-    ? snapshot.score
-    : unsettled.length === 0 && satisfied.length > 0
-      ? 1
-      : 0;
-  const focusSlot = currentSlot();
-
-  function renderRow(habit: Habit) {
+  function renderHabit(habit: Habit) {
     return (
       <HabitRow
-        key={`${habit.id}-${dateKey}`}
+        key={`habit-${habit.id}-${dateKey}`}
         habit={habit}
         date={date}
         state={state}
         streak={streakByHabit.get(habit.id) ?? 0}
-        settled={attentionFor(habit) === 'satisfied'}
+        settled={getHabitDayAttention(habit, date, state) === 'satisfied'}
+        expanded={expanded.has(habit.id)}
+        onExpand={() => toggleExpanded(habit.id)}
         openHabitDetail={openHabitDetail}
-        onHold={holdHabit}
-        onRelease={releaseHabit}
         {...actions}
       />
     );
   }
 
-  if (!hasHabits) {
+  /** Habits, then tasks, with the finished ones of both at the bottom. */
+  function renderRows(sectionHabits: Habit[], sectionTasks: TodayTask[] = [], inList = false) {
+    const rows = [
+      ...sectionHabits.map((habit) => ({ id: habit.id, row: renderHabit(habit) })),
+      ...sectionTasks.map((item) => ({
+        id: item.task.id,
+        row: <TaskCard item={item} lists={lists} inList={inList} key={item.task.id} />,
+      })),
+    ];
+    return finishedLast(rows, ({ id }) => isBelow(id)).map(({ row }) => row);
+  }
+
+  function pasteLines(text: string, listId?: string) {
+    setAdding(null);
+    lists.openDialog({ type: 'paste', text, listId });
+  }
+
+  function renderSlot(slot: TimeSlot) {
+    const daypart: Daypart | undefined = slot === 'anytime' ? undefined : slot;
+    const slotHabits = dailyHabits.filter((habit) => habit.timeSlot === slot);
+    const slotTasks = (daypart && tasks?.slots[daypart]) ?? [];
+    // Today always shows its three parts, so there is a place to add to each of them.
+    const canAdd = dateIsToday && daypart !== undefined;
+    if (!slotHabits.length && !slotTasks.length && !canAdd) return null;
     return (
-      <div className="view-shell today-view">
-        <ViewHeader title="Start a habit" sub="Check it off here each day. Your streaks and history build up as you go." />
-        <div className="quick-start-grid">
-          {QUICK_STARTS.map((template) => (
-            <button type="button" key={template.label} onClick={() => onAddHabit(createHabit(template.habit))}>
-              <span className="quick-start-icon"><HabitGlyph icon={template.habit.icon ?? 'activity'} /></span>
-              <span><strong>{template.label}</strong><small>{template.copy}</small></span>
-              <Plus aria-hidden="true" />
-            </button>
-          ))}
+      <section className="checkin-section" key={slot}>
+        <SectionHeading
+          now={dateIsToday && slot === nowSlot}
+          done={slotHabits.filter(isFinished).length + slotTasks.filter((item) => item.done).length}
+          total={slotHabits.filter((habit) => !isSkipped(habit)).length + slotTasks.length}
+          onAdd={canAdd ? () => setAdding(slot) : undefined}
+          addLabel={`Add a task to ${SLOT_LABELS[slot]}`}
+        >
+          {SLOT_LABELS[slot]}
+        </SectionHeading>
+        <div className="habit-row-list">
+          {renderRows(slotHabits, slotTasks)}
+          {adding === slot && (
+            <AddTask
+              label={`Add to ${SLOT_LABELS[slot]}`}
+              onAdd={(title) => lists.addTask(title, { daypart })}
+              onPasteLines={pasteLines}
+              onClose={() => setAdding(null)}
+            />
+          )}
         </div>
-        <button type="button" className="button button-primary start-own" onClick={() => onAddHabit(createHabit())}>
-          <Plus aria-hidden="true" /> Make your own
-        </button>
-      </div>
+      </section>
     );
   }
 
@@ -443,11 +495,15 @@ export function TodayView({
     <div className="view-shell today-view" {...swipe}>
       <ViewHeader
         title={dateIsToday ? 'Today' : date.toLocaleDateString('en-US', { weekday: 'long' })}
-        sub={`${formatFullDate(date)}. ${unsettled.length} left, ${satisfied.length} done${snapshot.skipped ? `, ${snapshot.skipped} skipped` : ''}`}
+        sub={isEmpty
+          ? formatFullDate(date)
+          : `${formatFullDate(date)}. ${left} left, ${done} done${snapshot.skipped ? `, ${snapshot.skipped} skipped` : ''}`}
       >
-        <ProgressRing value={ringScore} size="small">
-          <strong>{Math.round(ringScore * 100)}%</strong>
-        </ProgressRing>
+        {!isEmpty && (
+          <ProgressRing value={ringScore} size="small">
+            <strong>{Math.round(ringScore * 100)}%</strong>
+          </ProgressRing>
+        )}
         <DateSwitcher
           compact
           label={dateIsToday ? 'Today' : date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}
@@ -458,97 +514,145 @@ export function TodayView({
         />
       </ViewHeader>
 
-      <section className="week-strip" aria-label={`Week of ${stripDays[0].toLocaleDateString('en-US', { month: 'long', day: 'numeric' })}`}>
-        {stripDays.map((day) => {
-          const daySnapshot = getDaySnapshot(state, day);
-          const future = isAfterDate(day, new Date());
-          const level = future || daySnapshot.scheduled === 0 ? 0 : getIntensityLevel(daySnapshot.score);
-          const selected = isSameDate(day, date);
-          return (
-            <button
-              type="button"
-              className={selected ? 'week-strip-day is-selected' : 'week-strip-day'}
-              key={toDateKey(day)}
-              onClick={() => setDate(day)}
-              disabled={future}
-              aria-current={selected ? 'date' : undefined}
-              aria-label={future
-                ? `${formatFullDate(day)}, upcoming`
-                : `${formatFullDate(day)}: ${daySnapshot.scheduled > 0 ? `${Math.round(daySnapshot.score * 100)} percent day score` : 'rest day'}`}
-            >
-              <span>{day.toLocaleDateString('en-US', { weekday: 'short' })}</span>
-              <strong>{day.getDate()}</strong>
-              <i className={`level-${level}`} aria-hidden="true" />
-            </button>
-          );
-        })}
-      </section>
+      {hasHabits && (
+        <section className="week-strip" aria-label={`Week of ${stripDays[0].toLocaleDateString('en-US', { month: 'long', day: 'numeric' })}`}>
+          {stripDays.map((day) => {
+            const daySnapshot = getDaySnapshot(state, day);
+            const future = isAfterDate(day, new Date());
+            const level = future || daySnapshot.scheduled === 0 ? 0 : getIntensityLevel(daySnapshot.score);
+            const selected = isSameDate(day, date);
+            return (
+              <button
+                type="button"
+                className={selected ? 'week-strip-day is-selected' : 'week-strip-day'}
+                key={toDateKey(day)}
+                onClick={() => setDate(day)}
+                disabled={future}
+                aria-current={selected ? 'date' : undefined}
+                aria-label={future
+                  ? `${formatFullDate(day)}, upcoming`
+                  : `${formatFullDate(day)}: ${daySnapshot.scheduled > 0 ? `${Math.round(daySnapshot.score * 100)} percent of habits` : 'rest day'}`}
+              >
+                <span>{day.toLocaleDateString('en-US', { weekday: 'short' })}</span>
+                <strong>{day.getDate()}</strong>
+                <i className={`level-${level}`} aria-hidden="true" />
+              </button>
+            );
+          })}
+        </section>
+      )}
 
-      {eligible.length === 0 ? (
+      {isEmpty && !dateIsToday && (
         <EmptyState
           icon={<CheckCircle2 aria-hidden="true" />}
           title="Nothing due"
           copy="None of your habits are scheduled for this day."
           action={<button type="button" className="button button-secondary" onClick={onManageHabits}>Your habits</button>}
         />
-      ) : (
-        <>
-          {dayComplete && (
-            <div className="day-complete" role="status">
-              <CheckCircle2 aria-hidden="true" />
-              <strong>All done for today</strong>
-            </div>
-          )}
+      )}
 
-          {(['morning', 'anytime', 'evening'] as TimeSlot[]).map((slot) => {
-            const slotHabits = remaining.filter((habit) => habit.timeSlot === slot);
-            if (!slotHabits.length) return null;
-            return (
-              <section className="checkin-section" key={slot}>
-                <div className={slot === focusSlot && dateIsToday ? 'slot-label is-now' : 'slot-label'}>
-                  <h2>{SLOT_LABELS[slot]}</h2>
-                  {slot === focusSlot && dateIsToday && <span>now</span>}
-                  <small>{slotHabits.length}</small>
-                </div>
-                <div className="habit-row-list">
-                  {slotHabits.map(renderRow)}
-                </div>
-              </section>
-            );
-          })}
+      {left === 0 && done > 0 && (
+        <div className="day-complete" role="status">
+          <CheckCircle2 aria-hidden="true" />
+          <strong>{dateIsToday ? 'All done for today' : 'All done'}</strong>
+        </div>
+      )}
 
-          {optional.length > 0 && (
-            <section className="checkin-section is-optional" aria-label="Weekly and monthly goals">
-              <div className="slot-label">
-                <h2>This week or month</h2>
-                <small>{optional.length}</small>
-              </div>
-              <div className="habit-row-list">
-                {optional.map(renderRow)}
-              </div>
-            </section>
-          )}
+      {TIME_SLOTS.map(renderSlot)}
 
-          {done.length > 0 && (
-            <section className="done-section">
-              <button
-                type="button"
-                className="done-toggle"
-                onClick={() => setDoneOpen((open) => !open)}
-                aria-expanded={doneOpen}
+      {flexibleHabits.length > 0 && (
+        <section className="checkin-section">
+          <SectionHeading
+            done={flexibleHabits.filter(isFinished).length}
+            total={flexibleHabits.filter((habit) => !isSkipped(habit)).length}
+          >
+            This week or month
+          </SectionHeading>
+          <div className="habit-row-list">
+            {renderRows(flexibleHabits)}
+          </div>
+        </section>
+      )}
+
+      {finishedTasks.length > 0 && (
+        <section className="checkin-section">
+          <SectionHeading done={finishedTasks.length} total={finishedTasks.length}>Finished tasks</SectionHeading>
+          <div className="habit-row-list">
+            {renderRows([], finishedTasks)}
+          </div>
+        </section>
+      )}
+
+      {tasks && tasks.lists.length > 0 && (
+        <div className="today-lists">
+          {tasks.lists.map(({ list, tasks: items }) => (
+            <section className="checkin-section" style={listStyle(list)} key={list.id}>
+              <SectionHeading
+                done={items.filter((item) => item.done).length}
+                total={items.length}
+                onAdd={() => {
+                  if (list.collapsed) lists.updateList(list.id, { collapsed: false });
+                  setAdding(list.id);
+                }}
+                addLabel={`Add a task to ${list.title}`}
               >
-                <ChevronRight className={doneOpen ? 'is-open' : ''} aria-hidden="true" />
-                <span>Done</span>
-                <small>{done.length}</small>
-              </button>
-              {doneOpen && (
-                <div className="habit-row-list done-list">
-                  {done.map(renderRow)}
+                <button
+                  type="button"
+                  className="list-toggle"
+                  onClick={() => lists.updateList(list.id, { collapsed: !list.collapsed })}
+                  aria-expanded={!list.collapsed}
+                >
+                  <i className="list-dot" aria-hidden="true" />
+                  {list.title}
+                  <ChevronDown aria-hidden="true" />
+                </button>
+              </SectionHeading>
+              {!list.collapsed && (
+                <div className="habit-row-list">
+                  {renderRows([], items, true)}
+                  {adding === list.id && (
+                    <AddTask
+                      label={`Add to ${list.title}`}
+                      onAdd={(title) => lists.addTask(title, { listId: list.id })}
+                      onPasteLines={(text) => pasteLines(text, list.id)}
+                      onClose={() => setAdding(null)}
+                    />
+                  )}
                 </div>
               )}
             </section>
-          )}
-        </>
+          ))}
+        </div>
+      )}
+
+      {dateIsToday && (
+        <div className="today-add">
+          <AddTask label="Add a task" onAdd={(title) => lists.addTask(title)} onPasteLines={pasteLines} />
+          <button type="button" className="button button-secondary" onClick={() => pasteLines('')}>
+            <ClipboardPaste aria-hidden="true" /> Paste a list
+          </button>
+        </div>
+      )}
+
+      {dateIsToday && !hasHabits && (
+        <section className="quick-start-section">
+          <div className="profile-section-heading">
+            <h2>Start a habit</h2>
+            <p>Check it off here each day. Your streaks and history build up as you go.</p>
+          </div>
+          <div className="quick-start-grid">
+            {QUICK_STARTS.map((template) => (
+              <button type="button" key={template.label} onClick={() => onAddHabit(createHabit(template.habit))}>
+                <span className="quick-start-icon"><HabitGlyph icon={template.habit.icon ?? 'activity'} /></span>
+                <span><strong>{template.label}</strong><small>{template.copy}</small></span>
+                <Plus aria-hidden="true" />
+              </button>
+            ))}
+          </div>
+          <button type="button" className="button button-secondary start-own" onClick={() => onAddHabit(createHabit())}>
+            <Plus aria-hidden="true" /> Make your own
+          </button>
+        </section>
       )}
     </div>
   );

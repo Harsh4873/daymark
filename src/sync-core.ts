@@ -216,7 +216,7 @@ function stableValue(value: unknown): unknown {
   return value;
 }
 
-function stableStringify(value: unknown) {
+export function stableStringify(value: unknown) {
   return JSON.stringify(stableValue(value));
 }
 

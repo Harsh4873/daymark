@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { toDateKey } from './dates';
+import { isDateKey, isTimestamp, toDateKey } from './dates';
 import {
   HABIT_ICONS,
   createInitialState,
@@ -96,23 +96,11 @@ function isObject(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null;
 }
 
-const DATE_KEY_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 const METRICS = new Set(['check', 'count', 'duration', 'quantity', 'distance']);
 const PERIODS = new Set(['day', 'week', 'month']);
 const DIRECTIONS = new Set(['atLeast', 'atMost']);
-const TIME_SLOTS = new Set(['morning', 'anytime', 'evening']);
+const TIME_SLOTS = new Set(['morning', 'afternoon', 'evening', 'anytime']);
 const THEMES = new Set(['dark', 'light', 'system']);
-
-function isDateKey(value: unknown): value is string {
-  if (typeof value !== 'string' || !DATE_KEY_PATTERN.test(value)) return false;
-  const [year, month, day] = value.split('-').map(Number);
-  const date = new Date(year, month - 1, day, 12);
-  return date.getFullYear() === year && date.getMonth() === month - 1 && date.getDate() === day;
-}
-
-function isTimestamp(value: unknown): value is string {
-  return typeof value === 'string' && Number.isFinite(Date.parse(value));
-}
 
 export function parseTrackerState(value: unknown, migrationTimestamp = new Date().toISOString()): TrackerState {
   if (!isObject(value) || ![1, 2].includes(value.version as number)) {

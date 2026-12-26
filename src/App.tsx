@@ -7,6 +7,7 @@ import {
   CloudOff,
   Grid3X3,
   ListChecks,
+  ListTodo,
   HardDrive,
   LoaderCircle,
   Moon,
@@ -14,24 +15,32 @@ import {
   Sun,
   type LucideIcon,
 } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { clampToToday } from './dates';
+import { takePlannerGoals } from './lists/planner';
+import { useListsStore } from './lists/store';
+import { getTodayTasks } from './lists/today';
+import { useLists } from './lists/useLists';
+import { useListsSync } from './lists/useListsSync';
 import { isHabitActiveOn, isHabitHandledOn, isHabitScheduledOn } from './metrics';
 import type { Habit, ThemePreference } from './model';
 import { useTrackerStore } from './store';
 import { useDailyDate } from './useDailyDate';
 import { useDaymarkSync, type SyncStatus } from './useDaymarkSync';
 import { HabitDetail } from './views/HabitDetail';
+import { ListsDialogs, ListsTray } from './views/ListsOverlays';
+import { ListsView, focusAddField } from './views/ListsView';
 import { MonthView } from './views/MonthView';
 import { HabitEditor, ProfileView } from './views/ProfileView';
 import { TodayView } from './views/TodayView';
 import { WeekView } from './views/WeekView';
 import { YearView } from './views/YearView';
 
-type ViewId = 'daily' | 'weekly' | 'monthly' | 'year' | 'profile';
+type ViewId = 'daily' | 'lists' | 'weekly' | 'monthly' | 'year' | 'profile';
 
 const NAVIGATION: Array<{ id: ViewId; label: string; shortLabel: string; icon: LucideIcon }> = [
   { id: 'daily', label: 'Today', shortLabel: 'Today', icon: CheckSquare2 },
+  { id: 'lists', label: 'Lists', shortLabel: 'Lists', icon: ListTodo },
   { id: 'weekly', label: 'Week', shortLabel: 'Week', icon: CalendarDays },
   { id: 'monthly', label: 'Month', shortLabel: 'Month', icon: CalendarRange },
   { id: 'year', label: 'Year', shortLabel: 'Year', icon: Grid3X3 },
@@ -48,6 +57,9 @@ const SYNC_PRESENTATION: Record<SyncStatus, { label: string; icon: LucideIcon }>
   local: { label: 'Saved here', icon: HardDrive },
   'action-needed': { label: 'Sync issue', icon: CircleAlert },
 };
+
+/** Habits and lists sync on their own. The app shows whichever is further from done. */
+const SYNC_CONCERN: SyncStatus[] = ['local', 'synced', 'syncing', 'offline', 'action-needed'];
 
 function currentView(): ViewId {
   const hash = window.location.hash.replace('#', '') as ViewId;
@@ -78,9 +90,21 @@ function DaymarkLogo() {
 
 export default function App() {
   const store = useTrackerStore();
-  const sync = useDaymarkSync(store);
+  const listsStore = useListsStore();
+  const stopListsSync = useRef<() => void>(() => undefined);
+  const habitSync = useDaymarkSync(store, {
+    stopSync: () => stopListsSync.current(),
+    clearLocalData: listsStore.clearLocalData,
+  });
+  const listsSync = useListsSync(listsStore, habitSync.vaultId);
+  stopListsSync.current = listsSync.stop;
+  const listsAreBehind = SYNC_CONCERN.indexOf(listsSync.status) > SYNC_CONCERN.indexOf(habitSync.status);
+  const sync = listsAreBehind
+    ? { ...habitSync, status: listsSync.status, message: listsSync.message }
+    : habitSync;
   const [view, setView] = useState<ViewId>(currentView);
   const { dailyDate, setDailyDate, todayKey } = useDailyDate();
+  const lists = useLists(listsStore, todayKey);
   const [weekDate, setWeekDate] = useState(new Date());
   const [monthDate, setMonthDate] = useState(new Date());
   const [yearDate, setYearDate] = useState(new Date());
@@ -94,7 +118,8 @@ export default function App() {
   const resolvedTheme = themePreference === 'light' || themePreference === 'dark'
     ? themePreference
     : systemTheme;
-  const ready = Boolean(store.state);
+  const listsReady = listsStore.state !== null;
+  const ready = store.state !== null && listsReady;
 
   useEffect(() => {
     const onHashChange = () => setView(currentView());
@@ -131,18 +156,32 @@ export default function App() {
     return () => window.cancelAnimationFrame(frame);
   }, [view, ready]);
 
-  // Mirror today's remaining habit count onto the installed PWA icon.
+  useEffect(() => {
+    if (!listsReady) return;
+    const goals = takePlannerGoals();
+    if (!goals.length) return;
+    lists.addPasted(
+      [{ title: 'From Planner', tasks: goals.map((title) => ({ title })) }],
+      { skipDuplicates: true, from: 'Planner' },
+    );
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [listsReady]);
+
+  const tasksLeft = useMemo(() => getTodayTasks(lists.state, todayKey).left, [lists.state, todayKey]);
+
+  // The number on the installed app's icon is what Today says is left.
   useEffect(() => {
     const nav = navigator as Navigator & { setAppBadge?: (count?: number) => Promise<void>; clearAppBadge?: () => Promise<void> };
     if (!nav.setAppBadge) return;
     const current = store.state;
     if (!current) return;
     const today = new Date();
-    const remaining = current.habits.filter(
+    const habitsLeft = current.habits.filter(
       (habit) => isHabitScheduledOn(habit, today) && !isHabitHandledOn(habit, today, current),
     ).length;
+    const remaining = habitsLeft + tasksLeft;
     void (remaining > 0 ? nav.setAppBadge(remaining) : nav.clearAppBadge?.())?.catch(() => {});
-  }, [store.state, todayKey]);
+  }, [store.state, tasksLeft, todayKey]);
 
   function navigate(nextView: ViewId) {
     if (window.location.hash === `#${nextView}`) setView(nextView);
@@ -155,7 +194,7 @@ export default function App() {
     window.scrollTo({ top: 0, behavior: 'auto' });
   }
 
-  if (!store.state) {
+  if (!store.state || !listsReady) {
     return (
       <div className="loading-screen" role="status">
         <DaymarkLogo />
@@ -169,6 +208,8 @@ export default function App() {
   const SyncIcon = syncPresentation.icon;
   const dailyHabits = state.habits.filter((habit) => isHabitActiveOn(habit, dailyDate));
   const detailHabit = detailHabitId ? state.habits.find((habit) => habit.id === detailHabitId) ?? null : null;
+  const storageWarning = store.storageWarning ?? listsStore.warning;
+
   function toggleTheme() {
     store.updateProfile({ theme: resolvedTheme === 'dark' ? 'light' : 'dark' });
   }
@@ -178,7 +219,7 @@ export default function App() {
   }
 
   return (
-    <div className="app-shell">
+    <div className={lists.timer.timer ? 'app-shell has-timer' : 'app-shell'}>
       <a
         className="skip-link"
         href="#main-content"
@@ -230,10 +271,10 @@ export default function App() {
         </div>
       )}
 
-      {store.storageWarning && (
+      {storageWarning && (
         <div className="storage-warning" role="alert">
           <ShieldCheck aria-hidden="true" />
-          <span>{store.storageWarning}</span>
+          <span>{storageWarning}</span>
           <button type="button" onClick={() => navigate('profile')}>Open backup</button>
         </div>
       )}
@@ -245,6 +286,8 @@ export default function App() {
             habits={dailyHabits}
             date={dailyDate}
             setDate={(date) => setDailyDate(clampToToday(date))}
+            todayKey={todayKey}
+            lists={lists}
             hasHabits={state.habits.some((habit) => !habit.archivedAt)}
             onManageHabits={() => navigate('profile')}
             onAddHabit={(habit) => setEditorState({ habit, locked: false })}
@@ -256,6 +299,7 @@ export default function App() {
             setEntryNote={store.setEntryNote}
           />
         )}
+        {view === 'lists' && <ListsView lists={lists} />}
         {view === 'weekly' && <WeekView state={state} habits={state.habits} date={weekDate} setDate={setWeekDate} openDay={openDay} openHabitDetail={openHabitDetail} />}
         {view === 'monthly' && <MonthView state={state} habits={state.habits} date={monthDate} setDate={setMonthDate} openDay={openDay} />}
         {view === 'year' && <YearView state={state} habits={state.habits} date={yearDate} setDate={setYearDate} openDay={openDay} openHabitDetail={openHabitDetail} />}
@@ -269,11 +313,17 @@ export default function App() {
             replaceState={store.replaceState}
             resetState={store.resetState}
             markBackedUp={store.markBackedUp}
+            lists={lists}
             sync={sync}
+            listsSynced={listsSync.status === 'synced'}
             openHabitDetail={openHabitDetail}
           />
         )}
       </main>
+
+      <ListsTray lists={lists} />
+      {/* The timeout lets the dialog close and hand focus back first. */}
+      <ListsDialogs lists={lists} onCreated={(listId) => window.setTimeout(() => focusAddField(listId))} />
 
       {detailHabit && (
         <HabitDetail

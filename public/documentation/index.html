@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Help - Daymark</title>
-<meta name="description" content="How goals, streaks, skips and backups work in Daymark.">
+<meta name="description" content="How habits, tasks, lists, timers and backups work in Daymark.">
 <meta name="color-scheme" content="light dark">
 <link rel="icon" href="/daymark/favicon.png">
 <style>
@@ -29,23 +29,64 @@ footer{margin-top:44px;padding-top:18px;padding-bottom:40px;border-top:1px solid
 <header><a href="/daymark/">Back to Daymark</a></header>
 <main>
 <h1>Using Daymark</h1>
-<p class="intro">Daymark tracks habits you do daily, weekly or monthly. It runs in your browser, with no account.</p>
+<p class="intro">Daymark keeps your habits and your to-do lists on one page. It runs in your browser, with no account.</p>
+<section id="today">
+<h2>Today</h2>
+<ul>
+<li>Morning, Afternoon and Evening each hold the habits and tasks for that part of the day. Habits with no set time are under Anytime. Tasks with no set time are under the name of their list.</li>
+<li>A task stays on Today until you check it. The day after that, it’s only on the Lists page.</li>
+<li>Go back to an earlier day with the arrows or by tapping it in the week strip.</li>
+<li>On a phone, swipe left or right to change the day, week, month or year.</li>
+</ul>
+</section>
+<section id="add-tasks">
+<h2>Add tasks</h2>
+<ul>
+<li>Tap <strong>Add a task</strong>, or the <strong>+</strong> beside Morning, Afternoon or Evening to add one there.</li>
+<li>Start with a time, like <strong>7pm Call home</strong>, and the task goes to that part of the day.</li>
+<li>To change a task’s list, time, due date, priority or notes, tap it on Today or tap its three dots on the Lists page.</li>
+</ul>
+</section>
+<section id="paste-a-list">
+<h2>Paste a list</h2>
+<ul>
+<li>Tap <strong>Paste a list</strong> and put each task on its own line. Bullets, numbers and checkboxes are fine.</li>
+<li>A line that says Morning, Afternoon or Evening puts the tasks under it at that time of day. Any other heading makes a list with that name.</li>
+<li>You see what will be added before you add it, and you can undo it right after.</li>
+</ul>
+</section>
+<section id="lists">
+<h2>Lists</h2>
+<ul>
+<li>On the Lists page, tap a task’s text to change it. Enter starts a new task under it.</li>
+<li>Drag a task to put it in order or move it to another list. On a phone, hold it for a moment first.</li>
+<li>The three dots beside a list’s name let you rename it, change its color, uncheck everything or delete it.</li>
+<li>Checked tasks move to the bottom of their list. <strong>Hide checked</strong> puts them out of sight.</li>
+<li>Set a list to <strong>Start over every day</strong> for a daily routine, and its tasks are unchecked again each new day.</li>
+</ul>
+</section>
+<section id="timer">
+<h2>Timer</h2>
+<ul>
+<li>A task that says how long it takes, like <strong>Study 45 min</strong>, gets a timer button. Any other task can start a 25-minute timer from its three dots or its name.</li>
+<li>When the time is up you get a 5-minute break, or 15 minutes after every fourth timer.</li>
+<li>It makes no sound unless you turn that on under Settings on the Habits page.</li>
+</ul>
+</section>
 <section id="add-a-habit">
 <h2>Add a habit</h2>
 <ul>
-<li>Pick one of the ideas on the first screen, or tap <strong>Make your own</strong>.</li>
+<li>Pick one of the ideas on the Habits page, or tap <strong>Make your own</strong>.</li>
 <li>A habit can be done / not done, a count, a time, a distance or any amount with its own unit.</li>
 <li><strong>Reach at least</strong> is for things you want to do more of. <strong>Stay at or below</strong> is for limits, like social media under 60 minutes.</li>
 <li>Daily habits can repeat every day, on certain days, or every few days or weeks. Weekly and monthly goals can be met on any day.</li>
 </ul>
 </section>
 <section id="check-in">
-<h2>Check in</h2>
+<h2>Check in on a habit</h2>
 <ul>
 <li>Tap the check, or tap <strong>+</strong> to add the usual amount. Tap a habit’s name to type an exact amount, add a note or skip the day.</li>
 <li>For a limit, enter what you actually did. A day with nothing entered doesn’t count as met.</li>
-<li>Go back to an earlier day with the arrows or by tapping it in the week strip.</li>
-<li>On a phone, swipe left or right to change the day, week, month or year.</li>
 </ul>
 </section>
 <section id="streaks-and-strength">
@@ -66,11 +107,11 @@ footer{margin-top:44px;padding-top:18px;padding-bottom:40px;border-top:1px solid
 </ul>
 </section>
 <section id="keep-your-history-safe">
-<h2>Keep your history safe</h2>
+<h2>Keep your habits and lists safe</h2>
 <ul>
 <li>Everything is saved in the browser you use. It works offline, but it doesn’t follow you to another device, and clearing the browser’s data deletes it.</li>
-<li>Use <strong>Download backup</strong> on the Habits page now and then. <strong>Restore backup</strong> replaces what’s in the browser with that file.</li>
-<li><strong>Export to spreadsheet</strong> gives you every entry as a CSV file.</li>
+<li>Use <strong>Download backup</strong> on the Habits page now and then. <strong>Restore backup</strong> replaces what’s in the browser with what’s in that file.</li>
+<li><strong>Export to spreadsheet</strong> gives you every habit entry as a CSV file.</li>
 <li>Syncing between devices is only set up for the site owner.</li>
 </ul>
 </section>
@@ -78,7 +119,14 @@ footer{margin-top:44px;padding-top:18px;padding-bottom:40px;border-top:1px solid
 <h2>On your iPhone’s Home Screen</h2>
 <ul>
 <li>In Safari, tap the three dots next to the address, then Share, then <strong>Add to Home Screen</strong>. On an older iPhone, Share is at the bottom of the screen. After that it opens without a connection.</li>
-<li>The icon keeps its own habits, apart from Safari. Download a backup in Safari and restore it in the new icon to bring your habits along.</li>
+<li>The icon keeps its own habits and lists, apart from Safari. Download a backup in Safari and restore it in the new icon to bring them along.</li>
+</ul>
+</section>
+<section id="slate-and-planner">
+<h2>If you used Slate or Planner</h2>
+<ul>
+<li>Both are now part of Daymark. In the same browser, your Slate lists are already here, and the goals you hadn’t finished in Planner are in a list called From Planner.</li>
+<li>Slate on an iPhone’s Home Screen kept its own lists. Open that icon, download a backup in its Settings, then use <strong>Restore backup</strong> on the Habits page here. It only replaces your lists.</li>
 </ul>
 </section>
 </main>

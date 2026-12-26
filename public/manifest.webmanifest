@@ -1,7 +1,7 @@
 {
   "name": "Daymark",
   "short_name": "Daymark",
-  "description": "Track daily, weekly and monthly habits, with streaks and a year of history.",
+  "description": "Habits and to-do lists on one page, sorted into morning, afternoon and evening.",
   "id": "/daymark/",
   "start_url": "/daymark/#daily",
   "scope": "/daymark/",

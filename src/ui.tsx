@@ -1,7 +1,9 @@
-import { ChevronLeft, ChevronRight, RotateCcw } from 'lucide-react';
-import { useEffect, useRef } from 'react';
+import { ChevronLeft, ChevronRight, RotateCcw, X } from 'lucide-react';
+import { useEffect, useId, useRef } from 'react';
 import type { CSSProperties, MouseEvent, ReactNode, RefObject } from 'react';
+import { createPortal } from 'react-dom';
 import { HabitGlyph } from './icons';
+import { shownListColor, type TaskList } from './lists/model';
 import { HABIT_COLORS, type Habit } from './model';
 
 const HABIT_COLOR_VARS = [
@@ -112,11 +114,57 @@ export function useModalDialog(
   }, []);
 }
 
+export function Dialog({ title, narrow = false, initialFocusRef, onClose, children }: {
+  title: string;
+  narrow?: boolean;
+  initialFocusRef?: RefObject<HTMLElement | null>;
+  onClose: () => void;
+  children: ReactNode;
+}) {
+  const dialogRef = useRef<HTMLElement>(null);
+  const titleId = useId();
+  const dismissBackdrop = useBackdropDismiss(onClose);
+  useModalDialog(dialogRef, onClose, initialFocusRef);
+
+  return createPortal(
+    <div className="dialog-backdrop" role="presentation" {...dismissBackdrop}>
+      <section
+        ref={dialogRef}
+        className={narrow ? 'habit-dialog is-narrow' : 'habit-dialog'}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={titleId}
+      >
+        <header>
+          <div><h2 id={titleId}>{title}</h2></div>
+          <button type="button" className="icon-button" onClick={onClose} aria-label="Close"><X aria-hidden="true" /></button>
+        </header>
+        {children}
+      </section>
+    </div>,
+    document.body,
+  );
+}
+
+/** A short tap on phones that support it. */
+export function buzz() {
+  try {
+    navigator.vibrate?.(12);
+  } catch {
+    // Some browsers throw instead of ignoring it.
+  }
+}
+
 type HabitStyle = CSSProperties & { '--habit-color': string };
 type ProgressStyle = CSSProperties & { '--progress': string };
 
 export function habitStyle(habit: Habit): HabitStyle {
   return { '--habit-color': themeHabitColor(habit.color) };
+}
+
+/** Rows and buttons take their color from the same variable, whether it is a habit or a list. */
+export function listStyle(list: Pick<TaskList, 'color'> | undefined): HabitStyle {
+  return { '--habit-color': shownListColor(list?.color) };
 }
 
 export function ProgressRing({ value, size = 'large', children }: { value: number; size?: 'small' | 'large'; children: ReactNode }) {

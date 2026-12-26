@@ -25,8 +25,12 @@ import {
 } from 'lucide-react';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { createPortal } from 'react-dom';
+import { buildBackup, readBackup } from '../backup';
 import { toDateKey } from '../dates';
+import { SLOT_LABELS, TIME_SLOTS } from '../day-slots';
 import { habitIconMap, HabitGlyph } from '../icons';
+import { liveLists, liveTasks } from '../lists/model';
+import type { Lists } from '../lists/useLists';
 import { getHabitStats, goalLabel, scheduleLabel } from '../metrics';
 import {
   CATEGORY_SUGGESTIONS,
@@ -38,7 +42,7 @@ import {
   type TrackerState,
 } from '../model';
 import { createHabit, QUICK_STARTS } from '../habitTemplates';
-import { parseTrackerState, type TrackerStore } from '../store';
+import type { TrackerStore } from '../store';
 import { HabitBadge, ProgressBar, ViewHeader, habitStyle, themeHabitColor, useBackdropDismiss, useModalDialog } from '../ui';
 import type { DaymarkSync, GenerationConflictChoice, SyncStatus } from '../useDaymarkSync';
 
@@ -51,7 +55,9 @@ interface ProfileViewProps {
   replaceState: TrackerStore['replaceState'];
   resetState: TrackerStore['resetState'];
   markBackedUp: TrackerStore['markBackedUp'];
+  lists: Lists;
   sync: DaymarkSync;
+  listsSynced: boolean;
   openHabitDetail: (habit: Habit) => void;
 }
 
@@ -257,9 +263,7 @@ export function HabitEditor({ initial, measurementLocked, onClose, onSave }: {
               <label className="field">
                 <span>Time of day</span>
                 <select value={habit.timeSlot} onChange={(event) => update({ timeSlot: event.target.value as Habit['timeSlot'] })}>
-                  <option value="morning">Morning</option>
-                  <option value="anytime">Anytime</option>
-                  <option value="evening">Evening</option>
+                  {TIME_SLOTS.map((slot) => <option value={slot} key={slot}>{SLOT_LABELS[slot]}</option>)}
                 </select>
               </label>
               {habit.period === 'day' && (
@@ -364,13 +368,17 @@ function countLabel(count: number, singular: string, plural: string) {
   return `${count} ${count === 1 ? singular : plural}`;
 }
 
+function joinWords(parts: string[]) {
+  return parts.length > 1 ? `${parts.slice(0, -1).join(', ')} and ${parts[parts.length - 1]}` : parts[0];
+}
+
 function describeUnsyncedWork(conflict: NonNullable<DaymarkSync['conflict']>) {
   const parts: string[] = [];
   if (conflict.unsyncedEntryCount > 0) parts.push(countLabel(conflict.unsyncedEntryCount, 'entry', 'entries'));
   if (conflict.unsyncedHabitCount > 0) parts.push(countLabel(conflict.unsyncedHabitCount, 'habit', 'habits'));
   if (parts.length === 0 && conflict.unsyncedProfile) parts.push('a settings change');
   if (parts.length === 0) return 'unsynced changes';
-  return parts.length > 1 ? `${parts.slice(0, -1).join(', ')} and ${parts[parts.length - 1]}` : parts[0];
+  return joinWords(parts);
 }
 
 function describeUnsyncedSpan(conflict: NonNullable<DaymarkSync['conflict']>) {
@@ -412,7 +420,9 @@ export function ProfileView({
   replaceState,
   resetState,
   markBackedUp,
+  lists,
   sync,
+  listsSynced,
   openHabitDetail,
 }: ProfileViewProps) {
   const [editor, setEditor] = useState<{ habit: Habit; locked: boolean } | null>(null);
@@ -423,6 +433,9 @@ export function ProfileView({
   const active = state.habits.filter((habit) => !habit.archivedAt);
   const archived = state.habits.filter((habit) => habit.archivedAt);
   const entryCount = Object.values(state.entries).reduce((sum, day) => sum + Object.keys(day).length, 0);
+  // The empty Inbox every device starts with is nothing to lose.
+  const hasLists = liveTasks(lists.state).length > 0 || liveLists(lists.state).length > 1;
+  const everyDevice = sync.user ? 'across every signed-in device' : 'on this device';
   const syncPresentation = SYNC_PRESENTATION[sync.status];
   const SyncIcon = syncPresentation.icon;
   const signedInName = sync.user?.displayName?.trim() || sync.user?.email?.split('@')[0] || 'Your account';
@@ -439,7 +452,9 @@ export function ProfileView({
 
   async function startSignOut() {
     if (authAction) return;
-    const confirmed = window.confirm('Sign out on this device? Your habits are removed here and stay on your other devices.');
+    const confirmed = window.confirm(listsSynced
+      ? 'Sign out on this device? Your habits and lists are removed here and stay on your other devices.'
+      : 'Your lists haven’t finished syncing. Signing out now deletes anything that’s only on this device. Sign out anyway?');
     if (!confirmed) return;
     setAuthAction('sign-out');
     try {
@@ -474,7 +489,7 @@ export function ProfileView({
 
   function exportBackup() {
     const date = toDateKey(new Date());
-    downloadText(`daymark-backup-${date}.json`, JSON.stringify(state, null, 2), 'application/json');
+    downloadText(`daymark-backup-${date}.json`, buildBackup(state, lists.state), 'application/json');
     markBackedUp();
     setDataMessage('Backup downloaded.');
   }
@@ -487,13 +502,29 @@ export function ProfileView({
 
   async function importBackup(file: File) {
     try {
-      const imported = parseTrackerState(JSON.parse(await file.text()));
-      const importedEntries = Object.values(imported.entries).reduce((sum, day) => sum + Object.keys(day).length, 0);
+      const backup = readBackup(await file.text());
+      const contents: string[] = [];
+      if (backup.tracker) {
+        const entries = Object.values(backup.tracker.entries).reduce((sum, day) => sum + Object.keys(day).length, 0);
+        contents.push(
+          countLabel(backup.tracker.habits.length, 'habit', 'habits'),
+          countLabel(entries, 'entry', 'entries'),
+        );
+      }
+      if (backup.lists) {
+        contents.push(
+          countLabel(liveLists(backup.lists).length, 'list', 'lists'),
+          countLabel(liveTasks(backup.lists).length, 'task', 'tasks'),
+        );
+      }
+      // An older file has only one of the two, and leaves the other alone.
+      const replaced = backup.tracker && backup.lists ? 'everything' : backup.tracker ? 'your habits' : 'your lists';
       const scope = sync.user ? 'all of your signed-in devices' : 'this device';
-      const confirmed = window.confirm(`Replace everything on ${scope} with the ${imported.habits.length} habits and ${importedEntries} entries in “${file.name}”? Download a backup first if you want to keep what’s here.`);
+      const confirmed = window.confirm(`Replace ${replaced} on ${scope} with the ${joinWords(contents)} in “${file.name}”? Download a backup first if you want to keep what’s here.`);
       if (confirmed) {
-        replaceState(imported);
-        setDataMessage(`Restored ${imported.habits.length} habits and ${importedEntries} entries.`);
+        if (backup.tracker) replaceState(backup.tracker);
+        if (backup.lists) lists.replaceLists(backup.lists);
+        setDataMessage(`Restored ${joinWords(contents)}.`);
       }
     } catch (error) {
       setDataMessage(error instanceof Error ? error.message : 'That file couldn’t be restored.');
@@ -502,11 +533,17 @@ export function ProfileView({
     }
   }
 
-  function resetAll() {
-    const scope = sync.user ? 'across every signed-in device' : 'on this device';
-    if (window.confirm(`Delete every habit and entry ${scope}? Download a backup first if you might want them later.`)) {
+  function deleteHabits() {
+    if (window.confirm(`Delete every habit and entry ${everyDevice}? Download a backup first if you might want them later.`)) {
       resetState();
-      setDataMessage('Everything was deleted.');
+      setDataMessage('Your habits were deleted.');
+    }
+  }
+
+  function deleteLists() {
+    if (window.confirm(`Delete every list and task ${everyDevice}? Download a backup first if you might want them later.`)) {
+      lists.clearEverything();
+      setDataMessage('Your lists were deleted.');
     }
   }
 
@@ -620,6 +657,7 @@ export function ProfileView({
         <div className="settings-grid">
           <label className="field"><span>Week starts on</span><select value={state.profile.weekStartsOn} onChange={(event) => updateProfile({ weekStartsOn: Number(event.target.value) as 0 | 1 })}><option value={1}>Monday</option><option value={0}>Sunday</option></select></label>
           <label className="field"><span>Appearance</span><select value={state.profile.theme} onChange={(event) => updateProfile({ theme: event.target.value as TrackerState['profile']['theme'] })}><option value="dark">Dark</option><option value="light">Light</option><option value="system">Match my device</option></select></label>
+          <label className="field"><span>Sound when a timer ends</span><select value={lists.chimeOn ? 'on' : 'off'} onChange={(event) => lists.setChimeOn(event.target.value === 'on')}><option value="off">Off</option><option value="on">On</option></select></label>
         </div>
       </section>
 
@@ -629,17 +667,18 @@ export function ProfileView({
         </div>
         <p className="data-facts">
           {sync.user
-            ? 'Your habits are synced to your Google account.'
-            : 'Your habits are saved in this browser only. Clearing its data deletes them, so download a backup now and then.'}
+            ? 'Your habits and lists are synced to your Google account.'
+            : 'Your habits and lists are saved in this browser only. Clearing its data deletes them, so download a backup now and then.'}
           {state.profile.lastBackupAt
             ? ` Last backup: ${new Date(state.profile.lastBackupAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}.`
             : ''}
         </p>
         <div className="data-actions">
-          <button type="button" className="button button-primary" onClick={exportBackup} disabled={!state.habits.length}><Download aria-hidden="true" /> Download backup</button>
+          <button type="button" className="button button-primary" onClick={exportBackup} disabled={!state.habits.length && !hasLists}><Download aria-hidden="true" /> Download backup</button>
           <button type="button" className="button button-secondary" onClick={exportCsv} disabled={!entryCount}><Download aria-hidden="true" /> Export to spreadsheet</button>
           <button type="button" className="button button-secondary" onClick={() => importInput.current?.click()}><Upload aria-hidden="true" /> Restore backup</button>
-          <button type="button" className="button button-danger" onClick={resetAll} disabled={!state.habits.length}><Trash2 aria-hidden="true" /> Delete everything</button>
+          <button type="button" className="button button-danger" onClick={deleteHabits} disabled={!state.habits.length}><Trash2 aria-hidden="true" /> Delete all habits</button>
+          <button type="button" className="button button-danger" onClick={deleteLists} disabled={!hasLists}><Trash2 aria-hidden="true" /> Delete all lists</button>
           <input ref={importInput} className="sr-only" tabIndex={-1} type="file" accept="application/json,.json" aria-label="Choose a Daymark backup file" onChange={(event) => event.target.files?.[0] && void importBackup(event.target.files[0])} />
         </div>
         {dataMessage && <p className="data-message" role="status">{dataMessage}</p>}

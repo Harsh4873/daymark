@@ -1,4 +1,5 @@
 export const DAY_MS = 86_400_000;
+const DATE_KEY_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 
 export function toDateKey(date: Date) {
   const year = date.getFullYear();
@@ -168,4 +169,15 @@ export function isToday(date: Date) {
 
 export function minDate(left: Date, right: Date) {
   return isBeforeDate(left, right) ? left : right;
+}
+
+export function isDateKey(value: unknown): value is string {
+  if (typeof value !== 'string' || !DATE_KEY_PATTERN.test(value)) return false;
+  const [year, month, day] = value.split('-').map(Number);
+  const date = new Date(year, month - 1, day, 12);
+  return date.getFullYear() === year && date.getMonth() === month - 1 && date.getDate() === day;
+}
+
+export function isTimestamp(value: unknown): value is string {
+  return typeof value === 'string' && Number.isFinite(Date.parse(value));
 }

@@ -70,6 +70,8 @@ export type { GenerationConflict, GenerationConflictChoice } from './sync-core';
 export interface DaymarkSync {
   status: SyncStatus;
   user: User | null;
+  /** Where the signed-in owner's cloud data lives. The lists sync under the same id. */
+  vaultId: string | null;
   lastSyncedAt?: string;
   message?: string;
   /** Set while a generation split is waiting on the owner. Never auto-resolved. */
@@ -77,6 +79,12 @@ export interface DaymarkSync {
   resolveConflict: (choice: GenerationConflictChoice) => Promise<void>;
   signIn: () => Promise<void>;
   signOut: () => Promise<void>;
+}
+
+/** The lists have their own store and listeners. Signing out has to stop and clear those as well. */
+export interface ListsOnDevice {
+  stopSync: () => void;
+  clearLocalData: () => Promise<void>;
 }
 
 const UNVERIFIED_ACCOUNT_MESSAGE = 'Use a verified Google account to sync Daymark.';
@@ -172,9 +180,10 @@ function isCloudRoot(value: unknown): value is CloudUserDocument {
     && Boolean(root.profile);
 }
 
-export function useDaymarkSync(store: TrackerStore): DaymarkSync {
+export function useDaymarkSync(store: TrackerStore, lists: ListsOnDevice): DaymarkSync {
   const [status, setStatus] = useState<SyncStatus>(() => navigator.onLine ? 'local' : 'offline');
   const [user, setUser] = useState<User | null>(null);
+  const [vaultId, setVaultId] = useState<string | null>(null);
   const [lastSyncedAt, setLastSyncedAt] = useState<string>();
   const [message, setMessage] = useState<string>();
   const [conflict, setConflict] = useState<GenerationConflict | null>(null);
@@ -184,6 +193,8 @@ export function useDaymarkSync(store: TrackerStore): DaymarkSync {
   const bootstrapActiveUserRef = useRef<() => void>(() => undefined);
   const otherTabsOpenRef = useRef<() => Promise<boolean>>(async () => false);
   const resolveConflictRef = useRef<(choice: GenerationConflictChoice) => Promise<void>>(async () => undefined);
+  const listsRef = useRef(lists);
+  listsRef.current = lists;
   localStateRef.current = store.state;
 
   useEffect(() => {
@@ -255,7 +266,7 @@ export function useDaymarkSync(store: TrackerStore): DaymarkSync {
         return;
       }
       setStatus(navigator.onLine ? 'local' : 'offline');
-      setMessage(navigator.onLine ? undefined : 'You’re offline. Check-ins still save on this device.');
+      setMessage(navigator.onLine ? undefined : 'You’re offline. What you do here still saves on this device.');
     }
 
     void authPersistenceReady.then(() => {
@@ -881,6 +892,7 @@ export function useDaymarkSync(store: TrackerStore): DaymarkSync {
       activeUserRef.current = authUser;
       setUser(authUser);
       activeUid = membership.vaultId;
+      setVaultId(membership.vaultId);
       activeGeneration = localStateRef.current?.generationId === LEGACY_LOCAL_GENERATION_ID
         ? null
         : localStateRef.current?.generationId ?? null;
@@ -895,6 +907,7 @@ export function useDaymarkSync(store: TrackerStore): DaymarkSync {
       activeGeneration = null;
       activeUserRef.current = null;
       setUser(null);
+      setVaultId(null);
       pendingConflict = null;
       setConflict(null);
       rejectedWrite = false;
@@ -996,12 +1009,15 @@ export function useDaymarkSync(store: TrackerStore): DaymarkSync {
             )),
           ]);
           stopAllListenersRef.current();
+          listsRef.current.stopSync();
         },
         signOutAuth: async () => {
           await firebaseSignOut(firebaseAuth);
           authSessionEnded = true;
         },
-        clearLocalData: store.clearLocalData,
+        clearLocalData: async () => {
+          await Promise.all([store.clearLocalData(), listsRef.current.clearLocalData()]);
+        },
         clearFirestoreCache: async () => {
           await terminate(daymarkFirestore);
           await clearIndexedDbPersistence(daymarkFirestore);
@@ -1011,7 +1027,7 @@ export function useDaymarkSync(store: TrackerStore): DaymarkSync {
       window.location.reload();
     } catch (error) {
       if (authSessionEnded) {
-        await store.clearLocalData().catch(() => undefined);
+        await Promise.allSettled([store.clearLocalData(), listsRef.current.clearLocalData()]);
         store.applySyncedState(createInitialState());
       }
       setStatus('action-needed');
@@ -1025,5 +1041,5 @@ export function useDaymarkSync(store: TrackerStore): DaymarkSync {
     await resolveConflictRef.current(choice);
   }, []);
 
-  return { status, user, lastSyncedAt, message, conflict, resolveConflict, signIn, signOut };
+  return { status, user, vaultId, lastSyncedAt, message, conflict, resolveConflict, signIn, signOut };
 }

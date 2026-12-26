@@ -506,6 +506,11 @@ describe('pause history and imports', () => {
     };
     expect(() => parseTrackerState(malformed)).toThrow(/selected days/i);
   });
+
+  it('reads back a habit set to the afternoon', () => {
+    const saved: unknown = JSON.parse(JSON.stringify(tracker(habit({ timeSlot: 'afternoon' }))));
+    expect(parseTrackerState(saved).habits[0].timeSlot).toBe('afternoon');
+  });
 });
 
 describe('undoing a check', () => {
