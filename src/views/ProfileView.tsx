@@ -28,14 +28,15 @@ import { createPortal } from 'react-dom';
 import { buildBackup, readBackup } from '../backup';
 import { toDateKey } from '../dates';
 import { SLOT_LABELS, TIME_SLOTS } from '../day-slots';
-import { habitIconMap, HabitGlyph } from '../icons';
+import { ALL_GLYPHS, glyphComponent, glyphFields, glyphLabel, glyphOf, HabitGlyph } from '../icons';
+import { lookFields, suggestLook } from '../habitLook';
+import { HABIT_POINT_PRESETS, habitPointValue } from '../points';
 import { liveLists, liveTasks } from '../lists/model';
 import type { Lists } from '../lists/useLists';
 import { getHabitStats, goalLabel, scheduleLabel } from '../metrics';
 import {
   CATEGORY_SUGGESTIONS,
   HABIT_COLORS,
-  HABIT_ICONS,
   type Habit,
   type HabitSchedule,
   type MetricType,
@@ -101,6 +102,8 @@ export function HabitEditor({ initial, measurementLocked, onClose, onSave }: {
 }) {
   const [habit, setHabit] = useState(initial);
   const [error, setError] = useState('');
+  // A new habit picks its own icon and color from its name until one is chosen by hand.
+  const [lookChosen, setLookChosen] = useState(Boolean(initial.name) || measurementLocked);
   const dialogRef = useRef<HTMLElement>(null);
   const nameInputRef = useRef<HTMLInputElement>(null);
   const mode = scheduleMode(habit.schedule);
@@ -179,7 +182,16 @@ export function HabitEditor({ initial, measurementLocked, onClose, onSave }: {
           <div className="form-grid">
             <label className="field field-wide">
               <span>Habit name</span>
-              <input ref={nameInputRef} value={habit.name} onChange={(event) => update({ name: event.target.value })} placeholder="Read, stretch, 10,000 steps" required />
+              <input
+                ref={nameInputRef}
+                value={habit.name}
+                onChange={(event) => {
+                  const name = event.target.value;
+                  update(lookChosen || !name.trim() ? { name } : { name, ...lookFields(suggestLook(name, habit.timeSlot)) });
+                }}
+                placeholder="Read, stretch, 10,000 steps"
+                required
+              />
             </label>
             <label className="field">
               <span>Category</span>
@@ -196,11 +208,23 @@ export function HabitEditor({ initial, measurementLocked, onClose, onSave }: {
 
           <fieldset className="visual-picker">
             <legend>Icon and color</legend>
-            <div className="icon-picker" role="group" aria-label="Habit icon">
-              {HABIT_ICONS.map((icon) => {
-                const Icon = habitIconMap[icon];
+            <div className="icon-picker" role="group" aria-label="Habit icon" style={habitStyle(habit)}>
+              {ALL_GLYPHS.map((glyph) => {
+                const Icon = glyphComponent(glyph);
+                const selected = glyphOf(habit) === glyph;
                 return (
-                  <button type="button" className={habit.icon === icon ? 'selected' : ''} onClick={() => update({ icon })} key={icon} aria-label={`Use ${icon} icon`} aria-pressed={habit.icon === icon}>
+                  <button
+                    type="button"
+                    className={selected ? 'selected' : ''}
+                    onClick={() => {
+                      setLookChosen(true);
+                      update(glyphFields(glyph));
+                    }}
+                    key={glyph}
+                    aria-label={`Use the ${glyphLabel(glyph).toLowerCase()} icon`}
+                    title={glyphLabel(glyph)}
+                    aria-pressed={selected}
+                  >
                     <Icon aria-hidden="true" />
                   </button>
                 );
@@ -208,7 +232,7 @@ export function HabitEditor({ initial, measurementLocked, onClose, onSave }: {
             </div>
             <div className="color-picker" role="group" aria-label="Habit color">
               {HABIT_COLORS.map((color) => (
-                <button type="button" className={habit.color === color ? 'selected' : ''} style={{ background: themeHabitColor(color) }} onClick={() => update({ color })} key={color} aria-label={`Use ${COLOR_NAMES[color] ?? color}`} aria-pressed={habit.color === color} />
+                <button type="button" className={habit.color === color ? 'selected' : ''} style={{ background: themeHabitColor(color) }} onClick={() => { setLookChosen(true); update({ color }); }} key={color} aria-label={`Use ${COLOR_NAMES[color] ?? color}`} aria-pressed={habit.color === color} />
               ))}
             </div>
           </fieldset>
@@ -266,6 +290,14 @@ export function HabitEditor({ initial, measurementLocked, onClose, onSave }: {
                   {TIME_SLOTS.map((slot) => <option value={slot} key={slot}>{SLOT_LABELS[slot]}</option>)}
                 </select>
               </label>
+              <label className="field">
+                <span>Points for finishing it</span>
+                <select value={habitPointValue(habit)} onChange={(event) => update({ points: Number(event.target.value) })}>
+                  {[...new Set([...HABIT_POINT_PRESETS, habitPointValue(habit)])].sort((a, b) => a - b).map((value) => (
+                    <option value={value} key={value}>{value} points</option>
+                  ))}
+                </select>
+              </label>
               {habit.period === 'day' && (
                 <label className="field">
                   <span>Repeat</span>
@@ -302,7 +334,7 @@ export function HabitEditor({ initial, measurementLocked, onClose, onSave }: {
           </fieldset>
 
           <div className="habit-preview" style={habitStyle(habit)}>
-            <span className="preview-icon"><HabitGlyph icon={habit.icon} /></span>
+            <span className="preview-icon"><HabitGlyph icon={glyphOf(habit)} /></span>
             <div><strong>{habit.name || 'Untitled habit'}</strong><small>{goalLabel(habit)}, {scheduleLabel(habit)}</small></div>
             <ChevronRight aria-hidden="true" />
           </div>

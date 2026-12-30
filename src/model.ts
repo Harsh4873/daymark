@@ -1,3 +1,5 @@
+import type { HabitGlyphId } from './icons';
+
 export type GoalPeriod = 'day' | 'week' | 'month';
 export type MetricType = 'check' | 'count' | 'duration' | 'quantity' | 'distance';
 export type GoalDirection = 'atLeast' | 'atMost';
@@ -45,6 +47,10 @@ export interface Habit {
   order: number;
   archivedAt?: string;
   pauses?: Array<{ start: string; end?: string }>;
+  /** A newer icon. `icon` still holds one of the first fourteen for older copies of Daymark. */
+  glyph?: HabitGlyphId;
+  /** Points for finishing it on a day. Ten when unset. */
+  points?: number;
 }
 
 export interface HabitEntry {
@@ -55,12 +61,25 @@ export interface HabitEntry {
   updatedAt: string;
 }
 
+/** Daily goal, points and stakes. Slate's streak game, kept with the profile so it syncs. */
+export interface PointsSettings {
+  /** Points and levels shown. The daily goal and streak show either way. */
+  on: boolean;
+  /** Percent of the day to finish to keep the streak going. */
+  goalPct: number;
+  reward: string;
+  penalty: string;
+  /** Points Slate recorded per day on this device, copied once so they count here. */
+  earlier?: Record<string, { xp: number; goalMet: boolean; perfect: boolean }>;
+}
+
 export interface TrackerProfile {
   displayName: string;
   weekStartsOn: 0 | 1;
   theme: ThemePreference;
   updatedAt: string;
   lastBackupAt?: string;
+  points?: PointsSettings;
 }
 
 export interface TrackerState {

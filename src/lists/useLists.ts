@@ -48,6 +48,8 @@ export interface Lists {
   addPasted: (lists: NewList[], options?: { skipDuplicates?: boolean; from?: string }) => void;
   replaceWithPasted: (lists: NewList[]) => void;
   replaceLists: ListsStore['replaceLists'];
+  archiveItems: ListsStore['archiveItems'];
+  restoreArchived: (list: TaskList) => void;
   clearEverything: () => void;
   timer: TaskTimer;
   startTimer: (task: Task) => void;
@@ -122,6 +124,11 @@ export function useLists(store: ListsStore, todayKey: string): Lists {
       updateSettings: store.updateSettings,
       addList: store.addList,
       replaceLists: store.replaceLists,
+      archiveItems: store.archiveItems,
+      restoreArchived: (list: TaskList) => {
+        store.restoreArchived(list.id);
+        showToast(`Brought back “${list.title}”`);
+      },
       addTask: (text: string, { listId, daypart, afterTaskId }: AddOptions = {}) => {
         const timed = readLeadingTime(text, daypart);
         const part = timed.startMin === undefined ? daypart : daypartForMinutes(timed.startMin);

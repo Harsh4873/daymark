@@ -1,11 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { isDateKey, isTimestamp, toDateKey } from './dates';
+import { isHabitGlyph } from './icons';
 import {
   HABIT_ICONS,
   createInitialState,
   makeGenerationId,
   type Habit,
   type HabitEntry,
+  type PointsSettings,
   type TrackerProfile,
   type TrackerState,
 } from './model';
@@ -102,6 +104,36 @@ const DIRECTIONS = new Set(['atLeast', 'atMost']);
 const TIME_SLOTS = new Set(['morning', 'afternoon', 'evening', 'anytime']);
 const THEMES = new Set(['dark', 'light', 'system']);
 
+export function isValidHabitPoints(value: unknown): value is number {
+  return typeof value === 'number' && Number.isInteger(value) && value >= 1 && value <= 500;
+}
+
+const MAX_STAKE_LENGTH = 120;
+const MAX_EARLIER_DAYS = 800;
+
+/** Anything unreadable in the points settings falls back to the default, without refusing the backup. */
+export function parsePointsSettings(value: unknown): PointsSettings | undefined {
+  if (!isObject(value)) return undefined;
+  const goal = typeof value.goalPct === 'number' && Number.isFinite(value.goalPct)
+    ? Math.min(100, Math.max(40, Math.round(value.goalPct)))
+    : 80;
+  const earlier: NonNullable<PointsSettings['earlier']> = {};
+  if (isObject(value.earlier)) {
+    Object.entries(value.earlier).slice(-MAX_EARLIER_DAYS).forEach(([key, day]) => {
+      if (!isDateKey(key) || !isObject(day)) return;
+      const xp = typeof day.xp === 'number' && Number.isFinite(day.xp) ? Math.min(1_000_000, Math.max(0, Math.round(day.xp))) : 0;
+      earlier[key] = { xp, goalMet: day.goalMet === true, perfect: day.perfect === true };
+    });
+  }
+  return {
+    on: value.on !== false,
+    goalPct: goal,
+    reward: typeof value.reward === 'string' ? value.reward.slice(0, MAX_STAKE_LENGTH) : '',
+    penalty: typeof value.penalty === 'string' ? value.penalty.slice(0, MAX_STAKE_LENGTH) : '',
+    ...(Object.keys(earlier).length ? { earlier } : {}),
+  };
+}
+
 export function parseTrackerState(value: unknown, migrationTimestamp = new Date().toISOString()): TrackerState {
   if (!isObject(value) || ![1, 2].includes(value.version as number)) {
     throw new Error('This is not a supported Daymark backup.');
@@ -141,6 +173,7 @@ export function parseTrackerState(value: unknown, migrationTimestamp = new Date(
     theme: rawProfile.theme as TrackerProfile['theme'],
     updatedAt: isTimestamp(rawProfile.updatedAt) ? rawProfile.updatedAt : migrationTimestamp,
     ...(isTimestamp(rawProfile.lastBackupAt) ? { lastBackupAt: rawProfile.lastBackupAt } : {}),
+    ...(parsePointsSettings(rawProfile.points) ? { points: parsePointsSettings(rawProfile.points) } : {}),
   };
   const profile: TrackerProfile = !isVersionTwo && isDefaultTrackerProfile(profileCandidate)
     ? { ...profileCandidate, updatedAt: LEGACY_GENERATION_UPDATED_AT }
@@ -236,6 +269,10 @@ export function parseTrackerState(value: unknown, migrationTimestamp = new Date(
       updatedAt: isTimestamp(rawHabit.updatedAt) ? rawHabit.updatedAt : migrationTimestamp,
       order: typeof rawHabit.order === 'number' ? rawHabit.order : index,
     };
+    // An icon or a points value this version doesn't know is dropped, not refused,
+    // so a habit saved by a newer copy still opens. `icon` above always holds a known one.
+    if (normalizedHabit.glyph !== undefined && !isHabitGlyph(normalizedHabit.glyph)) delete normalizedHabit.glyph;
+    if (normalizedHabit.points !== undefined && !isValidHabitPoints(normalizedHabit.points)) delete normalizedHabit.points;
     return !isVersionTwo && isUntouchedStarterHabit(normalizedHabit)
       ? { ...normalizedHabit, updatedAt: LEGACY_GENERATION_UPDATED_AT }
       : normalizedHabit;
@@ -430,6 +467,8 @@ export interface TrackerStore {
   toggleSkip: (habitId: string, dateKey: string) => void;
   setEntryNote: (habitId: string, dateKey: string, note: string) => void;
   saveHabit: (habit: Habit) => void;
+  /** Adds several new habits at the end, in the order given, and checks the ones listed for a day. */
+  addHabits: (habits: Habit[], checked?: { dateKey: string; habitIds: string[] }) => void;
   archiveHabit: (habitId: string, archive: boolean) => void;
   moveHabit: (habitId: string, direction: -1 | 1) => void;
   updateProfile: (patch: Partial<TrackerProfile>) => void;
@@ -621,6 +660,30 @@ export function useTrackerStore(): TrackerStore {
     }
   }, [commit]);
 
+  const addHabits = useCallback((newHabits: Habit[], checked?: { dateKey: string; habitIds: string[] }) => {
+    if (!newHabits.length) return;
+    const now = new Date().toISOString();
+    const addedIds = new Set(newHabits.map((habit) => habit.id));
+    commit((current) => {
+      const known = new Set(current.habits.map((habit) => habit.id));
+      const start = current.habits.reduce((highest, habit) => Math.max(highest, habit.order + 1), current.habits.length);
+      const added = newHabits
+        .filter((habit) => !known.has(habit.id))
+        .map((habit, index): Habit => ({ ...habit, createdAt: now, updatedAt: now, order: start + index }));
+      return added.length ? { ...current, habits: [...current.habits, ...added] } : current;
+    }, (next) => ({ type: 'habits', habits: next.habits.filter((habit) => addedIds.has(habit.id)) }));
+    checked?.habitIds.forEach((habitId) => {
+      if (!addedIds.has(habitId)) return;
+      const updatedAt = new Date().toISOString();
+      updateEntry(habitId, checked.dateKey, (entry) => (
+        entry && entry.hasValue !== false && entry.value > 0 ? entry : applyCheckToggle(undefined, updatedAt)
+      ));
+    });
+    if ('storage' in navigator && 'persist' in navigator.storage) {
+      void navigator.storage.persist().catch(() => false);
+    }
+  }, [commit, updateEntry]);
+
   const archiveHabit = useCallback((habitId: string, archive: boolean) => {
     const now = new Date().toISOString();
     commit((current) => ({
@@ -734,6 +797,7 @@ export function useTrackerStore(): TrackerStore {
     toggleSkip,
     setEntryNote,
     saveHabit,
+    addHabits,
     archiveHabit,
     moveHabit,
     updateProfile,

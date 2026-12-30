@@ -157,6 +157,8 @@ export interface ListsStore {
   replaceWithLists: (lists: NewList[]) => void;
   updateSettings: (patch: Partial<Pick<ListsSettings, 'hideCompleted'>>) => void;
   replaceLists: (state: ListsState) => void;
+  archiveItems: (items: { listIds?: string[]; taskIds?: string[] }) => void;
+  restoreArchived: (listId: string) => void;
   mergeSynced: (incoming: ListsState) => void;
   subscribe: (listener: ListsChangeListener) => () => void;
   clearLocalData: () => Promise<void>;
@@ -329,6 +331,8 @@ export function useListsStore(): ListsStore {
       edits.updateSettings(current, now, patch)
     )),
     replaceLists: (incoming: ListsState) => edit((current, now) => edits.replaceLists(current, now, incoming)),
+    archiveItems: (items: { listIds?: string[]; taskIds?: string[] }) => edit((current, now) => edits.archiveItems(current, now, items)),
+    restoreArchived: (listId: string) => edit((current, now) => edits.restoreArchived(current, now, listId)),
     subscribe: (listener: ListsChangeListener) => {
       listenersRef.current.add(listener);
       return () => {

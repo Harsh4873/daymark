@@ -1,4 +1,4 @@
-import { ChevronDown, ClipboardPaste, Ellipsis, GripVertical, ListTodo, Plus, Search } from 'lucide-react';
+import { Archive, ChevronDown, ClipboardPaste, Ellipsis, GripVertical, ListTodo, Plus, RotateCcw, Search } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { landingSpot } from '../lists/drop-target';
 import { MAX_TASK_TITLE, liveLists, liveTasks, type Task, type TaskList } from '../lists/model';
@@ -34,13 +34,27 @@ export function ListsView({ lists }: { lists: Lists }) {
   const twoColumns = useMediaQuery('(min-width: 1080px)');
   const needle = query.trim().toLowerCase();
 
-  const { all, tasksByList, lost } = useMemo(() => {
+  const { all, tasksByList, lost, archived } = useMemo(() => {
     const live = sortByOrder(liveLists(state));
     const grouped = new Map<string, Task[]>(live.map((list) => [list.id, []]));
+    const putAway = new Map(state.sections.filter((list) => list.archivedAt && !list.deleted).map((list) => [list.id, list]));
     const withoutList: Task[] = [];
-    for (const task of sortByOrder(liveTasks(state))) (grouped.get(task.sectionId) ?? withoutList).push(task);
-    return { all: live, tasksByList: grouped, lost: withoutList };
+    for (const task of sortByOrder(liveTasks(state))) {
+      if (putAway.has(task.sectionId)) continue;
+      (grouped.get(task.sectionId) ?? withoutList).push(task);
+    }
+    // Archived tasks, by the list they were in. That list may be archived too, or still in use.
+    const archivedByList = new Map<string, { list: TaskList; tasks: Task[] }>();
+    for (const task of sortByOrder(state.tasks)) {
+      if (task.deleted || (!task.archivedAt && !putAway.has(task.sectionId))) continue;
+      const list = state.sections.find((item) => item.id === task.sectionId && !item.deleted);
+      if (!list) continue;
+      archivedByList.set(list.id, { list, tasks: [...(archivedByList.get(list.id)?.tasks ?? []), task] });
+    }
+    for (const list of putAway.values()) if (!archivedByList.has(list.id)) archivedByList.set(list.id, { list, tasks: [] });
+    return { all: live, tasksByList: grouped, lost: withoutList, archived: [...archivedByList.values()] };
   }, [state]);
+  const [showArchived, setShowArchived] = useState(false);
 
   const settled = useSettled(all.flatMap((list) => (
     (tasksByList.get(list.id) ?? []).filter((task) => isTaskDone(task, list, todayKey)).map((task) => task.id)
@@ -126,6 +140,32 @@ export function ListsView({ lists }: { lists: Lists }) {
         </div>
       ) : (
         <EmptyState icon={<ListTodo aria-hidden="true" />} title="Nothing found" copy="No task or list matches that search." />
+      )}
+
+      {archived.length > 0 && !needle && (
+        <section className="archived-lists">
+          <button type="button" className="archived-toggle" aria-expanded={showArchived} onClick={() => setShowArchived(!showArchived)}>
+            <Archive aria-hidden="true" />
+            <span>Archived</span>
+            <small>{archived.reduce((sum, group) => sum + group.tasks.length, 0)} tasks, kept with their checks</small>
+            <ChevronDown aria-hidden="true" />
+          </button>
+          {showArchived && (
+            <ul>
+              {archived.map(({ list, tasks }) => (
+                <li key={list.id} style={listStyle(list)}>
+                  <div>
+                    <strong><i className="list-dot" aria-hidden="true" /> {list.title}</strong>
+                    <small>{tasks.map((task) => taskName(task)).join(', ') || 'No tasks'}</small>
+                  </div>
+                  <button type="button" className="button button-secondary" onClick={() => lists.restoreArchived(list)}>
+                    <RotateCcw aria-hidden="true" /> Bring back
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
       )}
     </div>
   );

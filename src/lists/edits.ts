@@ -81,7 +81,7 @@ function changeTasks(state: ListsState, ids: Iterable<string>, now: string, chan
 }
 
 function liveTasksIn(state: ListsState, listId: string) {
-  return state.tasks.filter((task) => task.sectionId === listId && !task.deleted);
+  return state.tasks.filter((task) => task.sectionId === listId && !task.deleted && !task.archivedAt);
 }
 
 function buildList(fields: ListFields & { id?: string }, order: number, now: string): TaskList {
@@ -297,7 +297,7 @@ export function importLists(
     const wanted = entry.tasks.filter((task) => task.title.trim());
     if (!title || !wanted.length) continue;
 
-    let target = sections.find((list) => !list.deleted && list.title.trim().toLowerCase() === title.toLowerCase());
+    let target = sections.find((list) => !list.deleted && !list.archivedAt && list.title.trim().toLowerCase() === title.toLowerCase());
     if (!target) {
       target = buildList({ ...entry, title }, lastOrder(sections.filter((list) => !list.deleted)) + ORDER_GAP, now);
       sections.push(target);
@@ -320,6 +320,22 @@ export function importLists(
 
   if (!taskIds.length) return { state, listIds: [], taskIds };
   return { state: { ...state, sections, tasks }, listIds, taskIds };
+}
+
+/**
+ * Puts tasks and lists away without deleting them. They keep their checks and
+ * history and can be brought back with `restoreArchived`.
+ */
+export function archiveItems(state: ListsState, now: string, { listIds = [], taskIds = [] }: { listIds?: string[]; taskIds?: string[] }): ListsState {
+  const withTasks = changeTasks(state, taskIds, now, (task) => (task.deleted || task.archivedAt ? task : { ...task, archivedAt: now }));
+  return changeLists(withTasks, listIds, now, (list) => (list.deleted || list.archivedAt ? list : { ...list, archivedAt: now }));
+}
+
+/** Brings back a list and the archived tasks in it. */
+export function restoreArchived(state: ListsState, now: string, listId: string): ListsState {
+  const taskIds = state.tasks.filter((task) => task.sectionId === listId && task.archivedAt && !task.deleted).map((task) => task.id);
+  const withTasks = changeTasks(state, taskIds, now, (task) => ({ ...task, archivedAt: undefined }));
+  return changeLists(withTasks, [listId], now, (list) => (list.archivedAt ? { ...list, archivedAt: undefined } : list));
 }
 
 /** Undo for a paste. A list it created goes too, unless something else was added to it since. */

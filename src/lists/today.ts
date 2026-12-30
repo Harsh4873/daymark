@@ -42,8 +42,9 @@ function byClock(left: TodayTask, right: TodayTask) {
  * Tasks finished on an earlier day stay on the Lists page.
  */
 export function getTodayTasks(state: ListsState, todayKey: string): TodayTasks {
-  const lists = sortByOrder(state.sections.filter((list) => !list.deleted));
+  const lists = sortByOrder(state.sections.filter((list) => !list.deleted && !list.archivedAt));
   const listsById = new Map(lists.map((list) => [list.id, list]));
+  const putAway = new Set(state.sections.filter((list) => list.archivedAt).map((list) => list.id));
   const slots: Record<Daypart, TodayTask[]> = { morning: [], afternoon: [], evening: [] };
   const untimed = new Map<string, TodayTask[]>();
   let done = 0;
@@ -55,7 +56,7 @@ export function getTodayTasks(state: ListsState, todayKey: string): TodayTasks {
   ));
 
   for (const task of ordered) {
-    if (task.deleted || !task.title.trim()) continue;
+    if (task.deleted || task.archivedAt || putAway.has(task.sectionId) || !task.title.trim()) continue;
     const list = listsById.get(task.sectionId);
     const item: TodayTask = { task, list, done: isTaskDone(task, list, todayKey) };
     if (item.done && checkedOn(task) !== todayKey) continue;
@@ -88,7 +89,7 @@ export function getTodayTasks(state: ListsState, todayKey: string): TodayTasks {
 export function getTasksFinishedOn(state: ListsState, dateKey: string): TodayTask[] {
   const listsById = new Map(state.sections.filter((list) => !list.deleted).map((list) => [list.id, list]));
   return sortByOrder(state.tasks)
-    .filter((task) => !task.deleted && task.done && task.title.trim() && checkedOn(task) === dateKey)
+    .filter((task) => !task.deleted && !task.archivedAt && task.done && task.title.trim() && checkedOn(task) === dateKey)
     .map((task) => ({ task, list: listsById.get(task.sectionId), done: true }))
     .filter(({ list }) => list?.kind !== 'routine');
 }

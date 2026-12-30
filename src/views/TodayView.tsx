@@ -5,13 +5,19 @@ import {
   ChevronRight,
   ClipboardPaste,
   Flame,
+  Infinity as Anytime,
   ListTodo,
   Medal,
   Minus,
+  MoonStar,
   Plus,
+  Settings2,
   SkipForward,
+  Sun,
+  Sunrise,
+  type LucideIcon,
 } from 'lucide-react';
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { addDays, formatFullDate, getWeekDays, isAfterDate, isSameDate, toDateKey } from '../dates';
 import { SLOT_LABELS, TIME_SLOTS, type Daypart } from '../day-slots';
 import {
@@ -27,11 +33,14 @@ import {
   reachedMilestone,
 } from '../metrics';
 import { createHabit, QUICK_STARTS } from '../habitTemplates';
-import { HabitGlyph } from '../icons';
+import { lookFields, suggestLook } from '../habitLook';
+import { HabitGlyph, glyphOf } from '../icons';
 import { finishedLast } from '../lists/order';
 import { getTasksFinishedOn, getTodayTasks, type TodayTask } from '../lists/today';
 import type { Lists } from '../lists/useLists';
-import type { Habit, TimeSlot, TrackerState } from '../model';
+import type { Habit, PointsSettings, TimeSlot, TrackerState } from '../model';
+import { habitPointValue, taskPointValue, type Momentum } from '../points';
+import type { RoutineGroup } from '../routine';
 import { commitDraftAmount, type TrackerStore } from '../store';
 import { useCurrentDaypart } from '../useDailyDate';
 import { useSettled } from '../useSettled';
@@ -46,8 +55,10 @@ import {
   buzz,
   habitStyle,
   listStyle,
+  themeHabitColor,
 } from '../ui';
 import { AddTask } from './AddTask';
+import { CelebrationLayer, MomentumHud, PointsDialog, RoutineMoveCard, useCelebrations } from './Momentum';
 import { TaskCheck, TaskDetails, TaskTimerButton, taskName } from './TaskParts';
 
 type EntryActions = Pick<
@@ -66,6 +77,35 @@ interface TodayViewProps extends EntryActions {
   onManageHabits: () => void;
   onAddHabit: (habit: Habit) => void;
   openHabitDetail: (habit: Habit) => void;
+  momentum: Momentum;
+  points: PointsSettings;
+  onSavePoints: (points: PointsSettings) => void;
+  routineGroups: RoutineGroup[];
+  onMoveRoutine: (chosen: Set<string>) => void;
+  /** Makes a habit from a name, with an icon and color picked from it. */
+  onQuickHabit: (habit: Habit) => void;
+}
+
+const SLOT_ICONS: Record<TimeSlot, LucideIcon> = {
+  morning: Sunrise,
+  afternoon: Sun,
+  evening: MoonStar,
+  anytime: Anytime,
+};
+
+/** The time on the clock, moved on every half minute so combos and the evening warning stay right. */
+function useNow(interval = 30_000) {
+  const [now, setNow] = useState(() => new Date());
+  useEffect(() => {
+    const timer = window.setInterval(() => setNow(new Date()), interval);
+    const onFocus = () => setNow(new Date());
+    window.addEventListener('focus', onFocus);
+    return () => {
+      window.clearInterval(timer);
+      window.removeEventListener('focus', onFocus);
+    };
+  }, [interval]);
+  return now;
 }
 
 /** The short grow on a row at the moment it gets finished. */
@@ -90,6 +130,7 @@ function HabitRow({
   date,
   state,
   streak,
+  points,
   settled,
   expanded,
   onExpand,
@@ -104,6 +145,8 @@ function HabitRow({
   date: Date;
   state: TrackerState;
   streak: number;
+  /** Shown while it's still open, when points are on. */
+  points?: number;
   settled: boolean;
   expanded: boolean;
   onExpand: () => void;
@@ -166,6 +209,7 @@ function HabitRow({
                 {streak}
               </em>
             )}
+            {points !== undefined && !settled && <em className="points-chip">+{points}</em>}
           </span>
           <span className="habit-row-progress">
             <ProgressBar
@@ -280,7 +324,7 @@ function HabitRow({
   );
 }
 
-function TaskCard({ item, lists, inList = false }: { item: TodayTask; lists: Lists; inList?: boolean }) {
+function TaskCard({ item, lists, inList = false, points }: { item: TodayTask; lists: Lists; inList?: boolean; points?: number }) {
   const { task, list, done } = item;
   const popped = usePop(done);
 
@@ -295,9 +339,12 @@ function TaskCard({ item, lists, inList = false }: { item: TodayTask; lists: Lis
         onClick={() => lists.openDialog({ type: 'task', taskId: task.id })}
         aria-haspopup="dialog"
       >
-        {!inList && <span className="habit-badge"><ListTodo aria-hidden="true" /></span>}
+        {!inList && <span className="habit-badge is-task"><ListTodo aria-hidden="true" /></span>}
         <span className="habit-row-copy">
-          <strong className="task-name">{taskName(task)}</strong>
+          <span className="habit-row-title">
+            <strong className="task-name">{taskName(task)}</strong>
+            {points !== undefined && !done && <em className="points-chip">+{points}</em>}
+          </span>
           <TaskDetails task={task} done={done} list={inList ? undefined : list} />
         </span>
       </button>
@@ -314,26 +361,102 @@ function TaskCard({ item, lists, inList = false }: { item: TodayTask; lists: Lis
   );
 }
 
-function SectionHeading({ children, now = false, done, total, onAdd, addLabel }: {
+function SectionHeading({ children, now = false, done, total, onAdd, addLabel, slot }: {
   children: ReactNode;
   now?: boolean;
   done: number;
   total: number;
   onAdd?: () => void;
   addLabel?: string;
+  /** A part of the day gets its icon and a bar of how much of it is done. */
+  slot?: TimeSlot;
 }) {
+  const Icon = slot ? SLOT_ICONS[slot] : null;
+  const cleared = total > 0 && done >= total;
   return (
-    <div className={now ? 'slot-label is-now' : 'slot-label'}>
+    <div className={`slot-label${now ? ' is-now' : ''}${cleared ? ' is-cleared' : ''}${slot ? ` is-${slot}` : ''}`}>
+      {Icon && <span className="slot-icon" aria-hidden="true"><Icon /></span>}
       <h2>{children}</h2>
-      {now && <span>now</span>}
-      <i aria-hidden="true" />
-      {total > 0 && <small>{done} of {total}</small>}
+      {now && <span className="slot-now">now</span>}
+      {slot && total > 0 ? (
+        <span className="slot-bar" aria-hidden="true"><b style={{ width: `${Math.round((done / total) * 100)}%` }} /></span>
+      ) : (
+        <i aria-hidden="true" />
+      )}
+      {total > 0 && <small>{cleared && slot ? <><Check aria-hidden="true" /> {done} of {total}</> : `${done} of ${total}`}</small>}
       {onAdd && (
         <button type="button" className="slot-add" onClick={onAdd} aria-label={addLabel} title={addLabel}>
           <Plus aria-hidden="true" />
         </button>
       )}
     </div>
+  );
+}
+
+/** A habit from its name. The icon and color update as the name is typed. */
+function AddHabit({ slot, taken, onAdd, onTask, onMore, onClose }: {
+  slot: TimeSlot;
+  taken: ReadonlySet<ReturnType<typeof glyphOf>>;
+  onAdd: (name: string) => void;
+  onTask: (name: string) => void;
+  onMore: (name: string) => void;
+  onClose: () => void;
+}) {
+  const [name, setName] = useState('');
+  const inputRef = useRef<HTMLInputElement>(null);
+  const look = suggestLook(name || SLOT_LABELS[slot], slot, taken);
+  const label = `Add a habit to ${SLOT_LABELS[slot]}`;
+
+  useEffect(() => {
+    inputRef.current?.focus();
+  }, []);
+
+  function add() {
+    const value = name.trim();
+    if (!value) return;
+    onAdd(value);
+    setName('');
+  }
+
+  return (
+    <form
+      className="add-habit"
+      style={{ '--habit-color': themeHabitColor(look.color) } as CSSProperties}
+      onSubmit={(event) => {
+        event.preventDefault();
+        add();
+      }}
+      onKeyDown={(event) => {
+        if (event.key === 'Escape') {
+          event.preventDefault();
+          onClose();
+        }
+      }}
+    >
+      <span className="habit-badge" aria-hidden="true"><HabitGlyph icon={look.glyph} /></span>
+      <input
+        ref={inputRef}
+        value={name}
+        placeholder={label}
+        aria-label={label}
+        maxLength={120}
+        enterKeyHint="done"
+        autoComplete="off"
+        onChange={(event) => setName(event.target.value)}
+      />
+      <div className="add-habit-actions">
+        <button type="submit" className="button button-primary" disabled={!name.trim()} onMouseDown={(event) => event.preventDefault()}>
+          <Plus aria-hidden="true" /> Habit
+        </button>
+        <button type="button" className="quiet-action" disabled={!name.trim()} onClick={() => { onTask(name.trim()); setName(''); }}>
+          Task instead
+        </button>
+        <button type="button" className="quiet-action" onClick={() => onMore(name.trim())} aria-label="More options for this habit" title="More options">
+          <Settings2 aria-hidden="true" />
+        </button>
+        <button type="button" className="quiet-action" onClick={onClose}>Done</button>
+      </div>
+    </form>
   );
 }
 
@@ -348,13 +471,22 @@ export function TodayView({
   onManageHabits,
   onAddHabit,
   openHabitDetail,
+  momentum,
+  points,
+  onSavePoints,
+  routineGroups,
+  onMoveRoutine,
+  onQuickHabit,
   ...actions
 }: TodayViewProps) {
-  // The section with an open "Add a task" row: a part of the day, or a list id.
+  // The section with an open "Add" row: a part of the day, or a list id.
   const [adding, setAdding] = useState<string | null>(null);
   // The habits that are open for editing, and whether each was below the open ones by then.
   const [expanded, setExpanded] = useState<ReadonlyMap<string, boolean>>(new Map());
+  const [pointsOpen, setPointsOpen] = useState(false);
+  const [routineLater, setRoutineLater] = useState(false);
   const nowSlot = useCurrentDaypart();
+  const now = useNow();
   const dateKey = toDateKey(date);
   const dateIsToday = dateKey === todayKey;
   const eligible = habits.filter((habit) => isHabitScheduledOn(habit, date));
@@ -376,6 +508,11 @@ export function TodayView({
   const swipe = useSwipeNavigation(
     () => setDate(addDays(date, -1)),
     dateIsToday ? undefined : () => setDate(addDays(date, 1)),
+  );
+  const celebrations = useCelebrations(dateIsToday ? momentum.today : null, points.on, momentum.streak);
+  const takenGlyphs = useMemo(
+    () => new Set(state.habits.filter((habit) => !habit.archivedAt).map(glyphOf)),
+    [state.habits],
   );
 
   useEffect(() => {
@@ -423,6 +560,8 @@ export function TodayView({
     ? (snapshot.score * snapshot.scheduled + (tasks?.done ?? 0)) / ringTotal
     : habitsLeft === 0 && habitsDone > 0 ? 1 : 0;
   const isEmpty = eligible.length === 0 && taskTotal === 0 && finishedTasks.length === 0;
+  const showHud = dateIsToday && momentum.today.total > 0;
+  const showPoints = points.on && dateIsToday;
 
   function renderHabit(habit: Habit) {
     return (
@@ -432,6 +571,7 @@ export function TodayView({
         date={date}
         state={state}
         streak={streakByHabit.get(habit.id) ?? 0}
+        points={showPoints ? habitPointValue(habit) : undefined}
         settled={getHabitDayAttention(habit, date, state) === 'satisfied'}
         expanded={expanded.has(habit.id)}
         onExpand={() => toggleExpanded(habit.id)}
@@ -447,7 +587,7 @@ export function TodayView({
       ...sectionHabits.map((habit) => ({ id: habit.id, row: renderHabit(habit) })),
       ...sectionTasks.map((item) => ({
         id: item.task.id,
-        row: <TaskCard item={item} lists={lists} inList={inList} key={item.task.id} />,
+        row: <TaskCard item={item} lists={lists} inList={inList} points={showPoints ? taskPointValue(item.task) : undefined} key={item.task.id} />,
       })),
     ];
     return finishedLast(rows, ({ id }) => isBelow(id)).map(({ row }) => row);
@@ -457,6 +597,29 @@ export function TodayView({
     setAdding(null);
     lists.openDialog({ type: 'paste', text, listId });
   }
+
+  function quickHabit(name: string, slot: TimeSlot) {
+    const look = suggestLook(name, slot, takenGlyphs);
+    onQuickHabit(createHabit({ name, timeSlot: slot, startDate: todayKey, ...lookFields(look) }));
+  }
+
+  /** What to do next: the first open habit or task in this part of the day, else in a later one. */
+  const nextUp = useMemo(() => {
+    if (!dateIsToday || left < 2) return null;
+    const order: TimeSlot[] = [nowSlot, ...TIME_SLOTS.filter((slot) => slot !== nowSlot && TIME_SLOTS.indexOf(slot) > TIME_SLOTS.indexOf(nowSlot)), 'anytime'];
+    for (const slot of [...new Set(order)]) {
+      const habit = dailyHabits.find((candidate) => candidate.timeSlot === slot && getHabitDayAttention(candidate, date, state) === 'open');
+      if (habit) return { habit } as const;
+      const daypart = slot === 'anytime' ? undefined : slot;
+      const task = daypart ? tasks?.slots[daypart].find((item) => !item.done) : undefined;
+      if (task) return { task } as const;
+    }
+    const earlier = dailyHabits.find((candidate) => getHabitDayAttention(candidate, date, state) === 'open');
+    if (earlier) return { habit: earlier } as const;
+    const anyTask = shownTasks.find((item) => !item.done);
+    return anyTask ? ({ task: anyTask } as const) : null;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [dateIsToday, left, nowSlot, dailyHabits, tasks, state, date]);
 
   function renderSlot(slot: TimeSlot) {
     const daypart: Daypart | undefined = slot === 'anytime' ? undefined : slot;
@@ -468,21 +631,28 @@ export function TodayView({
     return (
       <section className="checkin-section" key={slot}>
         <SectionHeading
+          slot={slot}
           now={dateIsToday && slot === nowSlot}
           done={slotHabits.filter(isFinished).length + slotTasks.filter((item) => item.done).length}
           total={slotHabits.filter((habit) => !isSkipped(habit)).length + slotTasks.length}
           onAdd={canAdd ? () => setAdding(slot) : undefined}
-          addLabel={`Add a task to ${SLOT_LABELS[slot]}`}
+          addLabel={`Add a habit to ${SLOT_LABELS[slot]}`}
         >
           {SLOT_LABELS[slot]}
         </SectionHeading>
         <div className="habit-row-list">
           {renderRows(slotHabits, slotTasks)}
           {adding === slot && (
-            <AddTask
-              label={`Add to ${SLOT_LABELS[slot]}`}
-              onAdd={(title) => lists.addTask(title, { daypart })}
-              onPasteLines={pasteLines}
+            <AddHabit
+              slot={slot}
+              taken={takenGlyphs}
+              onAdd={(name) => quickHabit(name, slot)}
+              onTask={(title) => lists.addTask(title, { daypart })}
+              onMore={(name) => {
+                setAdding(null);
+                const look = suggestLook(name, slot, takenGlyphs);
+                onAddHabit(createHabit({ name, timeSlot: slot, startDate: todayKey, ...lookFields(look) }));
+              }}
               onClose={() => setAdding(null)}
             />
           )}
@@ -491,15 +661,62 @@ export function TodayView({
     );
   }
 
+  function renderNextUp() {
+    if (!nextUp) return null;
+    if ('habit' in nextUp && nextUp.habit) {
+      const { habit } = nextUp;
+      const slotName = habit.timeSlot === 'anytime' ? 'anytime' : SLOT_LABELS[habit.timeSlot].toLowerCase();
+      return (
+        <section className="next-up" style={habitStyle(habit)} aria-label="Next up">
+          <span className="next-up-badge" aria-hidden="true"><HabitGlyph icon={glyphOf(habit)} /></span>
+          <div className="next-up-copy">
+            <span className="next-up-label">Next up, {slotName}</span>
+            <strong>{habit.name}</strong>
+            <small>{habit.metric === 'check' ? habit.category : `${formatValue(habit.target, habit)} today`}{showPoints ? `, +${habitPointValue(habit)} points` : ''}</small>
+          </div>
+          <div className="next-up-actions">
+            {habit.metric === 'check' ? (
+              <button type="button" className="button next-up-done" onClick={() => { buzz(); actions.toggleCheck(habit.id, dateKey); }}>
+                <Check aria-hidden="true" /> Done
+              </button>
+            ) : (
+              <button type="button" className="button next-up-done" onClick={() => { buzz(); actions.incrementEntry(habit.id, dateKey, habit.increment); }}>
+                <Plus aria-hidden="true" /> {formatNumber(habit.increment)} {habit.unit}
+              </button>
+            )}
+          </div>
+        </section>
+      );
+    }
+    const item = nextUp.task;
+    if (!item) return null;
+    return (
+      <section className="next-up" style={listStyle(item.list)} aria-label="Next up">
+        <span className="next-up-badge" aria-hidden="true"><ListTodo /></span>
+        <div className="next-up-copy">
+          <span className="next-up-label">Next up{item.task.daypart ? `, ${SLOT_LABELS[item.task.daypart].toLowerCase()}` : ''}</span>
+          <strong>{taskName(item.task)}</strong>
+          <small>{item.list?.title ?? 'Task'}{showPoints ? `, +${taskPointValue(item.task)} points` : ''}</small>
+        </div>
+        <div className="next-up-actions">
+          <TaskTimerButton task={item.task} done={false} lists={lists} />
+          <button type="button" className="button next-up-done" onClick={() => { buzz(); lists.toggleTask(item.task.id); }}>
+            <Check aria-hidden="true" /> Done
+          </button>
+        </div>
+      </section>
+    );
+  }
+
   return (
-    <div className="view-shell today-view" {...swipe}>
+    <div className="view-shell today-view" {...swipe} onClickCapture={celebrations.onClickCapture}>
       <ViewHeader
         title={dateIsToday ? 'Today' : date.toLocaleDateString('en-US', { weekday: 'long' })}
         sub={isEmpty
           ? formatFullDate(date)
           : `${formatFullDate(date)}. ${left} left, ${done} done${snapshot.skipped ? `, ${snapshot.skipped} skipped` : ''}`}
       >
-        {!isEmpty && (
+        {!isEmpty && !showHud && (
           <ProgressRing value={ringScore} size="small">
             <strong>{Math.round(ringScore * 100)}%</strong>
           </ProgressRing>
@@ -514,6 +731,8 @@ export function TodayView({
         />
       </ViewHeader>
 
+      {showHud && <MomentumHud momentum={momentum} settings={points} now={now} onOpen={() => setPointsOpen(true)} />}
+
       {hasHabits && (
         <section className="week-strip" aria-label={`Week of ${stripDays[0].toLocaleDateString('en-US', { month: 'long', day: 'numeric' })}`}>
           {stripDays.map((day) => {
@@ -521,17 +740,22 @@ export function TodayView({
             const future = isAfterDate(day, new Date());
             const level = future || daySnapshot.scheduled === 0 ? 0 : getIntensityLevel(daySnapshot.score);
             const selected = isSameDate(day, date);
+            const status = future ? undefined : momentum.statusByDay.get(toDateKey(day));
+            const dayPoints = momentum.scoreByDay.get(toDateKey(day))?.xp ?? 0;
+            const statusText = status === 'perfect'
+              ? 'everything done'
+              : status === 'met' ? 'goal met' : status === 'shielded' ? 'a shield kept the streak' : '';
             return (
               <button
                 type="button"
-                className={selected ? 'week-strip-day is-selected' : 'week-strip-day'}
+                className={`week-strip-day${selected ? ' is-selected' : ''}${status ? ` is-${status}` : ''}`}
                 key={toDateKey(day)}
                 onClick={() => setDate(day)}
                 disabled={future}
                 aria-current={selected ? 'date' : undefined}
                 aria-label={future
                   ? `${formatFullDate(day)}, upcoming`
-                  : `${formatFullDate(day)}: ${daySnapshot.scheduled > 0 ? `${Math.round(daySnapshot.score * 100)} percent of habits` : 'rest day'}`}
+                  : `${formatFullDate(day)}: ${daySnapshot.scheduled > 0 ? `${Math.round(daySnapshot.score * 100)} percent of habits` : 'rest day'}${statusText ? `, ${statusText}` : ''}${points.on && dayPoints ? `, ${dayPoints} points` : ''}`}
               >
                 <span>{day.toLocaleDateString('en-US', { weekday: 'short' })}</span>
                 <strong>{day.getDate()}</strong>
@@ -541,6 +765,12 @@ export function TodayView({
           })}
         </section>
       )}
+
+      {dateIsToday && routineGroups.length > 0 && !routineLater && (
+        <RoutineMoveCard groups={routineGroups} onMove={onMoveRoutine} onLater={() => setRoutineLater(true)} />
+      )}
+
+      {renderNextUp()}
 
       {isEmpty && !dateIsToday && (
         <EmptyState
@@ -638,11 +868,11 @@ export function TodayView({
         <section className="quick-start-section">
           <div className="profile-section-heading">
             <h2>Start a habit</h2>
-            <p>Check it off here each day. Your streaks and history build up as you go.</p>
+            <p>Check it off here each day. Your streaks, points and history build up as you go.</p>
           </div>
           <div className="quick-start-grid">
             {QUICK_STARTS.map((template) => (
-              <button type="button" key={template.label} onClick={() => onAddHabit(createHabit(template.habit))}>
+              <button type="button" key={template.label} onClick={() => onAddHabit(createHabit(template.habit))} style={{ '--habit-color': themeHabitColor(template.habit.color ?? '#b8f35b') } as CSSProperties}>
                 <span className="quick-start-icon"><HabitGlyph icon={template.habit.icon ?? 'activity'} /></span>
                 <span><strong>{template.label}</strong><small>{template.copy}</small></span>
                 <Plus aria-hidden="true" />
@@ -654,6 +884,11 @@ export function TodayView({
           </button>
         </section>
       )}
+
+      {pointsOpen && (
+        <PointsDialog momentum={momentum} settings={points} onSave={onSavePoints} onClose={() => setPointsOpen(false)} />
+      )}
+      <CelebrationLayer bursts={celebrations.bursts} />
     </div>
   );
 }

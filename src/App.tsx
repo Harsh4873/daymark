@@ -24,6 +24,8 @@ import { useLists } from './lists/useLists';
 import { useListsSync } from './lists/useListsSync';
 import { isHabitActiveOn, isHabitHandledOn, isHabitScheduledOn } from './metrics';
 import type { Habit, ThemePreference } from './model';
+import { SLATE_MOMENTUM_KEY, computeMomentum, mergeSlateCarryOver, pointsSettings, readSlateMomentum } from './points';
+import { findRoutineItems, planRoutineMove } from './routine';
 import { useTrackerStore } from './store';
 import { useDailyDate } from './useDailyDate';
 import { useDaymarkSync, type SyncStatus } from './useDaymarkSync';
@@ -169,6 +171,34 @@ export default function App() {
 
   const tasksLeft = useMemo(() => getTodayTasks(lists.state, todayKey).left, [lists.state, todayKey]);
 
+  const trackerState = store.state;
+  const momentum = useMemo(
+    () => (trackerState ? computeMomentum(trackerState, lists.state, new Date()) : null),
+    // todayKey moves the day on at midnight.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [trackerState, lists.state, todayKey],
+  );
+  const routineGroups = useMemo(
+    () => (trackerState && listsReady ? findRoutineItems(lists.state, trackerState.habits, todayKey) : []),
+    [trackerState, lists.state, listsReady, todayKey],
+  );
+
+  // Slate kept its streak and points in this browser. Copy its days over once, adding and never replacing.
+  const slateChecked = useRef(false);
+  useEffect(() => {
+    if (!trackerState || slateChecked.current) return;
+    slateChecked.current = true;
+    let raw: string | null = null;
+    try {
+      raw = localStorage.getItem(SLATE_MOMENTUM_KEY);
+    } catch {
+      return;
+    }
+    const merged = mergeSlateCarryOver(trackerState.profile.points, readSlateMomentum(raw), todayKey);
+    if (merged) store.updateProfile({ points: merged });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [trackerState]);
+
   // The number on the installed app's icon is what Today says is left.
   useEffect(() => {
     const nav = navigator as Navigator & { setAppBadge?: (count?: number) => Promise<void>; clearAppBadge?: () => Promise<void> };
@@ -297,6 +327,20 @@ export default function App() {
             toggleCheck={store.toggleCheck}
             toggleSkip={store.toggleSkip}
             setEntryNote={store.setEntryNote}
+            momentum={momentum ?? computeMomentum(state, lists.state)}
+            points={pointsSettings(state.profile)}
+            onSavePoints={(points) => store.updateProfile({ points })}
+            routineGroups={routineGroups}
+            onMoveRoutine={(chosen) => {
+              const move = planRoutineMove(lists.state, routineGroups, chosen, todayKey);
+              store.addHabits(move.habits, { dateKey: todayKey, habitIds: move.checkedHabitIds });
+              lists.archiveItems({ taskIds: move.taskIds, listIds: move.listIds });
+              const made = move.habits.length;
+              lists.showToast(made
+                ? `Made ${made} ${made === 1 ? 'habit' : 'habits'}. The old tasks are under Archived on Lists.`
+                : 'Moved them. The old tasks are under Archived on Lists.');
+            }}
+            onQuickHabit={(habit) => store.saveHabit(habit)}
           />
         )}
         {view === 'lists' && <ListsView lists={lists} />}

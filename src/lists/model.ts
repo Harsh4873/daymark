@@ -23,6 +23,8 @@ export interface TaskList {
   createdAt: string;
   updatedAt: string;
   deleted?: boolean;
+  /** Put away, not deleted. Its tasks stay saved and it can be brought back from the Lists page. */
+  archivedAt?: string;
 }
 
 export interface Task {
@@ -45,6 +47,8 @@ export interface Task {
   createdAt: string;
   updatedAt: string;
   deleted?: boolean;
+  /** Put away, for example when it became a habit. Hidden everywhere but the Archived part of Lists. */
+  archivedAt?: string;
 }
 
 /**
@@ -139,10 +143,16 @@ export function createInitialLists(now = new Date(0).toISOString()): ListsState 
   };
 }
 
+/** Lists in use: not deleted and not archived. */
 export function liveLists(state: ListsState) {
-  return state.sections.filter((list) => !list.deleted);
+  return state.sections.filter((list) => !list.deleted && !list.archivedAt);
 }
 
+/** Tasks in use: not deleted and not archived. */
 export function liveTasks(state: ListsState) {
-  return state.tasks.filter((task) => !task.deleted);
+  return state.tasks.filter((task) => !task.deleted && !task.archivedAt);
+}
+
+export function isArchived(item: { archivedAt?: string; deleted?: boolean }) {
+  return Boolean(item.archivedAt) && !item.deleted;
 }

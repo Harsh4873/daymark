@@ -45,6 +45,7 @@ function parseList(value: unknown): TaskList | null {
     createdAt: raw.createdAt,
     updatedAt: raw.updatedAt,
     ...(raw.deleted === true ? { deleted: true } : {}),
+    ...(isTimestamp(raw.archivedAt) ? { archivedAt: raw.archivedAt } : {}),
   };
 }
 
@@ -78,6 +79,7 @@ function parseTask(value: unknown): Task | null {
     createdAt: raw.createdAt,
     updatedAt: raw.updatedAt,
     ...(raw.deleted === true ? { deleted: true } : {}),
+    ...(isTimestamp(raw.archivedAt) ? { archivedAt: raw.archivedAt } : {}),
   };
 }
 

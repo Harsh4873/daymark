@@ -2,7 +2,7 @@ import { ChevronLeft, ChevronRight, RotateCcw, X } from 'lucide-react';
 import { useEffect, useId, useRef } from 'react';
 import type { CSSProperties, MouseEvent, ReactNode, RefObject } from 'react';
 import { createPortal } from 'react-dom';
-import { HabitGlyph } from './icons';
+import { HabitGlyph, glyphOf } from './icons';
 import { shownListColor, type TaskList } from './lists/model';
 import { HABIT_COLORS, type Habit } from './model';
 
@@ -184,7 +184,7 @@ export function ProgressRing({ value, size = 'large', children }: { value: numbe
 export function HabitBadge({ habit }: { habit: Habit }) {
   return (
     <span className="habit-badge" style={habitStyle(habit)}>
-      <HabitGlyph icon={habit.icon} />
+      <HabitGlyph icon={glyphOf(habit)} />
     </span>
   );
 }
