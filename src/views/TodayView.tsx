@@ -509,7 +509,7 @@ export function TodayView({
     () => setDate(addDays(date, -1)),
     dateIsToday ? undefined : () => setDate(addDays(date, 1)),
   );
-  const celebrations = useCelebrations(dateIsToday ? momentum.today : null, points.on, momentum.streak);
+  const celebrations = useCelebrations(dateIsToday ? momentum.today : null, points.on, momentum.streak, momentum.level.level);
   const takenGlyphs = useMemo(
     () => new Set(state.habits.filter((habit) => !habit.archivedAt).map(glyphOf)),
     [state.habits],

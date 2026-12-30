@@ -80,7 +80,7 @@ export function MomentumHud({ momentum, settings, now, onOpen }: {
               <div className="xp-bar" role="progressbar" aria-label="Points toward the next level" aria-valuemin={0} aria-valuemax={level.nextLevelXp} aria-valuenow={level.currentXp}>
                 <span style={{ width: `${level.progressPct}%` }} />
               </div>
-              <span className="xp-label">{today.xp} today</span>
+              <span className="xp-label">{today.xp} points today</span>
             </div>
           )}
         </div>
@@ -242,10 +242,11 @@ function pieceStyle(index: number, total: number, spread: number): CSSProperties
   } as CSSProperties;
 }
 
-function describeGain(before: DayScore, after: DayScore, pointsOn: boolean, streak: number): { label: string; tier: Tier } {
+function describeGain(before: DayScore, after: DayScore, pointsOn: boolean, streak: number, levelUp?: number): { label: string; tier: Tier } {
   const gained = after.xp - before.xp;
   const plus = pointsOn ? ` +${gained}` : '';
   if (after.perfect && !before.perfect) return { label: `Perfect day!${plus}`, tier: 'perfect' };
+  if (pointsOn && levelUp) return { label: `Level ${levelUp}!${plus}`, tier: 'perfect' };
   if (after.goalMet && !before.goalMet) return { label: `Goal met, ${streak} day streak${plus}`, tier: 'section' };
   const cleared = after.partsCleared.find((part) => !before.partsCleared.includes(part));
   if (cleared) return { label: `${SLOT_LABELS[cleared]} cleared!${plus}`, tier: 'section' };
@@ -257,10 +258,11 @@ function describeGain(before: DayScore, after: DayScore, pointsOn: boolean, stre
  * Watches today's score. When it goes up right after a tap, it sends up a
  * burst from the button that was tapped. Wrap the page in `onClickCapture`.
  */
-export function useCelebrations(today: DayScore | null, pointsOn: boolean, streak: number) {
+export function useCelebrations(today: DayScore | null, pointsOn: boolean, streak: number, level: number) {
   const [bursts, setBursts] = useState<Burst[]>([]);
   const lastTap = useRef<{ x: number; y: number; at: number } | null>(null);
   const previous = useRef<DayScore | null>(today);
+  const previousLevel = useRef(level);
   const count = useRef(0);
   const timers = useRef(new Set<number>());
 
@@ -276,11 +278,13 @@ export function useCelebrations(today: DayScore | null, pointsOn: boolean, strea
   useEffect(() => {
     const before = previous.current;
     previous.current = today;
+    const levelBefore = previousLevel.current;
+    previousLevel.current = level;
     const tap = lastTap.current;
     if (!before || !today || before.dateKey !== today.dateKey || !tap || Date.now() - tap.at > 1500) return;
     if (today.done <= before.done) return;
     lastTap.current = null;
-    const { label, tier } = describeGain(before, today, pointsOn, streak);
+    const { label, tier } = describeGain(before, today, pointsOn, streak, level > levelBefore ? level : undefined);
     if (isPopOn()) playPop(tier);
     const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
     count.current += 1;
@@ -292,7 +296,7 @@ export function useCelebrations(today: DayScore | null, pointsOn: boolean, strea
       setBursts((current) => current.filter((item) => item.id !== burst.id));
     }, tier === 'section' || tier === 'perfect' ? 1500 : 1100);
     timers.current.add(timeout);
-  }, [today, pointsOn, streak]);
+  }, [today, pointsOn, streak, level]);
 
   return { bursts, onClickCapture };
 }

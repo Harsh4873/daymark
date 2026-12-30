@@ -52,7 +52,8 @@ export function ListsView({ lists }: { lists: Lists }) {
       archivedByList.set(list.id, { list, tasks: [...(archivedByList.get(list.id)?.tasks ?? []), task] });
     }
     for (const list of putAway.values()) if (!archivedByList.has(list.id)) archivedByList.set(list.id, { list, tasks: [] });
-    return { all: live, tasksByList: grouped, lost: withoutList, archived: [...archivedByList.values()] };
+    const archived = [...archivedByList.values()].sort((left, right) => left.list.order - right.list.order || left.list.id.localeCompare(right.list.id));
+    return { all: live, tasksByList: grouped, lost: withoutList, archived };
   }, [state]);
   const [showArchived, setShowArchived] = useState(false);
 
