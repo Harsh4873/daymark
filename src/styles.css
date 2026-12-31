@@ -180,7 +180,7 @@ svg {
   z-index: 80;
   padding-top: env(safe-area-inset-top);
   display: grid;
-  grid-template-columns: minmax(210px, 0.75fr) minmax(530px, 1.7fr) minmax(170px, 0.6fr);
+  grid-template-columns: minmax(200px, 0.7fr) minmax(440px, 1.7fr) minmax(190px, 0.6fr);
   align-items: center;
   width: var(--content);
   min-height: 76px;
@@ -229,7 +229,7 @@ svg {
 
 .desktop-nav {
   display: grid;
-  grid-template-columns: repeat(6, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   min-height: 75px;
 }
 
@@ -284,6 +284,115 @@ svg {
   gap: 10px;
   min-height: 75px;
   padding: 0 16px;
+}
+
+.settings-menu {
+  position: relative;
+}
+
+.settings-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 40px;
+  padding: 0 12px;
+  border: 1px solid var(--line-strong);
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--text-muted);
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: color 160ms ease, border-color 160ms ease, background 160ms ease;
+}
+
+.settings-trigger svg {
+  width: 16px;
+  height: 16px;
+  flex: none;
+}
+
+.settings-trigger:hover,
+.settings-trigger.active {
+  color: var(--text);
+  border-color: color-mix(in srgb, var(--green) 55%, var(--line-strong));
+  background: color-mix(in srgb, var(--surface) 80%, var(--green) 8%);
+}
+
+.settings-popover {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  z-index: 120;
+  display: grid;
+  gap: 4px;
+  width: 248px;
+  padding: 8px;
+  border: 1px solid var(--line-strong);
+  border-radius: 12px;
+  background: var(--canvas);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.28);
+}
+
+.settings-item {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  width: 100%;
+  min-height: 44px;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.settings-item:hover,
+.settings-item.active {
+  background: var(--surface);
+}
+
+.settings-item.active {
+  color: var(--green);
+}
+
+.settings-item svg {
+  width: 17px;
+  height: 17px;
+  flex: none;
+  color: var(--text-muted);
+}
+
+.settings-item.active svg {
+  color: var(--green);
+}
+
+.settings-item > span {
+  display: grid;
+  gap: 1px;
+  min-width: 0;
+}
+
+.settings-item strong {
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.settings-item small {
+  color: var(--text-muted);
+  font-size: 12px;
+  line-height: 1.25;
+}
+
+.settings-divider {
+  height: 1px;
+  margin: 4px 6px;
+  background: var(--line);
 }
 
 .storage-warning {
@@ -4176,7 +4285,7 @@ body.is-dragging-task * {
   }
 
   .app-header {
-    grid-template-columns: 205px minmax(480px, 1fr) 145px;
+    grid-template-columns: 185px minmax(380px, 1fr) 168px;
   }
 
   .desktop-nav a {
@@ -4235,13 +4344,25 @@ body.is-dragging-task * {
     left: 12px;
     z-index: 100;
     display: grid;
-    grid-template-columns: repeat(6, minmax(0, 1fr));
+    grid-template-columns: repeat(4, minmax(0, 1fr));
     min-height: 61px;
     padding: 5px;
     border: 1px solid var(--line-strong);
     border-radius: 12px;
     background: var(--canvas);
     box-shadow: 0 6px 20px rgba(0, 0, 0, 0.28);
+  }
+
+  .settings-trigger span {
+    display: none;
+  }
+
+  .settings-trigger {
+    width: 40px;
+    height: 40px;
+    min-height: 40px;
+    padding: 0;
+    justify-content: center;
   }
 
   .mobile-nav a {

@@ -11,6 +11,7 @@ import {
   HardDrive,
   LoaderCircle,
   Moon,
+  Settings,
   ShieldCheck,
   Sun,
   type LucideIcon,
@@ -42,12 +43,17 @@ type ViewId = 'daily' | 'lists' | 'weekly' | 'monthly' | 'year' | 'profile';
 
 const NAVIGATION: Array<{ id: ViewId; label: string; shortLabel: string; icon: LucideIcon }> = [
   { id: 'daily', label: 'Today', shortLabel: 'Today', icon: CheckSquare2 },
-  { id: 'lists', label: 'Lists', shortLabel: 'Lists', icon: ListTodo },
   { id: 'weekly', label: 'Week', shortLabel: 'Week', icon: CalendarDays },
   { id: 'monthly', label: 'Month', shortLabel: 'Month', icon: CalendarRange },
   { id: 'year', label: 'Year', shortLabel: 'Year', icon: Grid3X3 },
-  { id: 'profile', label: 'Habits', shortLabel: 'Habits', icon: ListChecks },
 ];
+
+const SETTINGS_VIEWS: Array<{ id: ViewId; label: string; description: string; icon: LucideIcon }> = [
+  { id: 'profile', label: 'Habits', description: 'Manage habits, sync, backups', icon: ListChecks },
+  { id: 'lists', label: 'Lists', description: 'Tasks and to-do lists', icon: ListTodo },
+];
+
+const ALL_VIEW_IDS: ViewId[] = ['daily', 'weekly', 'monthly', 'year', 'lists', 'profile'];
 
 /** Read by the pre-paint resolver in index.html. Daymark-scoped on purpose. */
 const THEME_PREFERENCE_KEY = 'daymark-theme';
@@ -65,7 +71,7 @@ const SYNC_CONCERN: SyncStatus[] = ['local', 'synced', 'syncing', 'offline', 'ac
 
 function currentView(): ViewId {
   const hash = window.location.hash.replace('#', '') as ViewId;
-  return NAVIGATION.some((item) => item.id === hash) ? hash : 'daily';
+  return ALL_VIEW_IDS.includes(hash) ? hash : 'daily';
 }
 
 function readSystemTheme(): 'dark' | 'light' {
@@ -110,6 +116,26 @@ export default function App() {
   const [weekDate, setWeekDate] = useState(new Date());
   const [monthDate, setMonthDate] = useState(new Date());
   const [yearDate, setYearDate] = useState(new Date());
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const settingsRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!settingsOpen) return;
+    const onPointerDown = (event: MouseEvent) => {
+      if (settingsRef.current && !settingsRef.current.contains(event.target as Node)) {
+        setSettingsOpen(false);
+      }
+    };
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setSettingsOpen(false);
+    };
+    document.addEventListener('mousedown', onPointerDown);
+    document.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', onPointerDown);
+      document.removeEventListener('keydown', onKeyDown);
+    };
+  }, [settingsOpen]);
   const [detailHabitId, setDetailHabitId] = useState<string | null>(null);
   const [editorState, setEditorState] = useState<{ habit: Habit; locked: boolean } | null>(null);
   const [systemTheme, setSystemTheme] = useState<'dark' | 'light'>(() => readSystemTheme());
@@ -287,9 +313,54 @@ export default function App() {
             <SyncIcon aria-hidden="true" />
             <span>{syncPresentation.label}</span>
           </button>
-          <button type="button" className="theme-toggle" onClick={toggleTheme} aria-label={`Switch to ${resolvedTheme === 'dark' ? 'light' : 'dark'} theme`}>
-            {resolvedTheme === 'dark' ? <Sun aria-hidden="true" /> : <Moon aria-hidden="true" />}
-          </button>
+          <div className="settings-menu" ref={settingsRef}>
+            <button
+              type="button"
+              className={`settings-trigger ${settingsOpen || view === 'profile' || view === 'lists' ? 'active' : ''}`}
+              aria-expanded={settingsOpen}
+              aria-haspopup="menu"
+              aria-label="Settings"
+              onClick={() => setSettingsOpen((open) => !open)}
+            >
+              <Settings aria-hidden="true" />
+              <span>Settings</span>
+            </button>
+            {settingsOpen && (
+              <div className="settings-popover" role="menu" aria-label="Settings">
+                {SETTINGS_VIEWS.map(({ id, label, description, icon: Icon }) => (
+                  <a
+                    key={id}
+                    href={`#${id}`}
+                    role="menuitem"
+                    className={`settings-item ${view === id ? 'active' : ''}`}
+                    aria-current={view === id ? 'page' : undefined}
+                    onClick={() => setSettingsOpen(false)}
+                  >
+                    <Icon aria-hidden="true" />
+                    <span>
+                      <strong>{label}</strong>
+                      <small>{description}</small>
+                    </span>
+                  </a>
+                ))}
+                <div className="settings-divider" role="separator" />
+                <button
+                  type="button"
+                  role="menuitem"
+                  className="settings-item"
+                  onClick={() => {
+                    toggleTheme();
+                    setSettingsOpen(false);
+                  }}
+                >
+                  {resolvedTheme === 'dark' ? <Sun aria-hidden="true" /> : <Moon aria-hidden="true" />}
+                  <span>
+                    <strong>{resolvedTheme === 'dark' ? 'Light theme' : 'Dark theme'}</strong>
+                  </span>
+                </button>
+              </div>
+            )}
+          </div>
         </div>
       </header>
 
