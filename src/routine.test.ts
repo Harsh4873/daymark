@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { duplicateHabit } from './habitTemplates';
 import { suggestLook } from './habitLook';
 import { glyphOf, isExtraGlyph, legacyIconFor } from './icons';
 import { archiveItems, restoreArchived } from './lists/edits';
@@ -174,5 +175,33 @@ describe('saved habits with the newer icons', () => {
     expect(parsed.habits[0]).toMatchObject({ glyph: 'snowflake', icon: 'droplet', points: 20 });
     expect(parsed.habits[1].glyph).toBeUndefined();
     expect(parsed.habits[1].points).toBeUndefined();
+  });
+});
+
+describe('duplicateHabit', () => {
+  it('clones goal and look with a new id starting today and no archive history', () => {
+    const source: Habit = {
+      ...baseHabit,
+      id: 'orig',
+      name: 'Run',
+      glyph: 'flame',
+      points: 25,
+      schedule: { type: 'selectedDays', days: [1, 3, 5] },
+      archivedAt: '2026-07-05',
+      pauses: [{ start: '2026-07-05' }],
+    };
+    const copy = duplicateHabit(source, TODAY);
+    expect(copy.id).not.toBe(source.id);
+    expect(copy).toMatchObject({
+      name: 'Run copy',
+      glyph: 'flame',
+      points: 25,
+      startDate: TODAY,
+      schedule: { type: 'selectedDays', days: [1, 3, 5] },
+    });
+    expect(copy.archivedAt).toBeUndefined();
+    expect(copy.pauses).toBeUndefined();
+    if (copy.schedule.type === 'selectedDays') copy.schedule.days.push(0);
+    expect(source.schedule).toEqual({ type: 'selectedDays', days: [1, 3, 5] });
   });
 });

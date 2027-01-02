@@ -157,19 +157,17 @@ export function PointsDialog({ momentum, settings, onSave, onClose }: {
             <strong>{momentum.streak} day streak</strong>
             <span>Longest {momentum.best}</span>
           </div>
+          <div className="points-tile is-shield">
+            <Shield aria-hidden="true" />
+            <strong>{momentum.shields} of {MAX_SHIELDS}</strong>
+            <span>shields left</span>
+          </div>
           {on && (
-            <>
-              <div className="points-tile is-level">
-                <Trophy aria-hidden="true" />
-                <strong>Level {momentum.level.level}</strong>
-                <span>{momentum.level.currentXp} of {momentum.level.nextLevelXp} to the next</span>
-              </div>
-              <div className="points-tile is-shield">
-                <Shield aria-hidden="true" />
-                <strong>{momentum.shields} of {MAX_SHIELDS}</strong>
-                <span>shields left</span>
-              </div>
-            </>
+            <div className="points-tile is-level">
+              <Trophy aria-hidden="true" />
+              <strong>Level {momentum.level.level}</strong>
+              <span>{momentum.level.currentXp} of {momentum.level.nextLevelXp} to the next</span>
+            </div>
           )}
         </div>
 
@@ -183,8 +181,7 @@ export function PointsDialog({ momentum, settings, onSave, onClose }: {
             ))}
           </div>
           <p className="points-note">
-            Finish {goalPct}% of the day’s habits and tasks to keep the streak going.
-            {on ? ' A missed day uses a shield instead of ending the streak. Finishing everything earns one back.' : ''}
+            Finish {goalPct}% of the day’s habits and tasks to keep the streak going. A missed day uses a shield instead of ending the streak. Finishing everything earns one back.
           </p>
         </fieldset>
 

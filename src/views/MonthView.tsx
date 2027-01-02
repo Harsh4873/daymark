@@ -117,10 +117,11 @@ export function MonthView({ state, habits, date, setDate, openDay }: MonthViewPr
             {calendarDays.map((day) => {
               const outside = day.getMonth() !== date.getMonth();
               const future = isAfterDate(day, new Date());
-              const snapshot = getDaySnapshot(state, day, visibleHabits);
-              const started = visibleHabits.some((habit) => habit.startDate <= toDateKey(day));
+              const dayHabits = outside ? habits : visibleHabits;
+              const snapshot = getDaySnapshot(state, day, dayHabits);
+              const started = dayHabits.some((habit) => habit.startDate <= toDateKey(day));
               const level = future || snapshot.scheduled === 0 ? 0 : getIntensityLevel(snapshot.score);
-              const loggedHabits = visibleHabits.filter((habit) => hasVisibleEntry(getEntry(state, habit.id, day))).slice(0, 4);
+              const loggedHabits = dayHabits.filter((habit) => hasVisibleEntry(getEntry(state, habit.id, day))).slice(0, 4);
               const label = future
                 ? `${day.toLocaleDateString('en-US', { month: 'long', day: 'numeric' })}, upcoming`
                 : `${day.toLocaleDateString('en-US', { month: 'long', day: 'numeric' })}: ${snapshot.logged} logs, ${snapshot.scheduled ? `${Math.round(snapshot.score * 100)} percent day score` : 'rest day'}`;

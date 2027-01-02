@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { addDays, advanceRollingYear, fromDateKey, toDateKey } from './dates';
+import { addDays, addYears, advanceRollingYear, fromDateKey, toDateKey } from './dates';
 import {
   describeHabitHeatCell,
   describeWeekDayCell,
@@ -8,6 +8,7 @@ import {
   getEntry,
   getHabitDayAttention,
   getHabitPeriodProgress,
+  getHabitRecentComparison,
   getHabitStats,
   getHabitStrength,
   hasLoggedValue,
@@ -18,7 +19,7 @@ import {
   reachedMilestone,
 } from './metrics';
 import type { Habit, HabitEntry, TrackerState } from './model';
-import { applyCheckToggle, commitDraftAmount, parseDraftAmount, parseTrackerState } from './store';
+import { applyCheckToggle, closeHabitPauses, commitDraftAmount, nextHabitOrder, parseDraftAmount, parseTrackerState } from './store';
 import { csvCell } from './views/ProfileView';
 
 const timestamp = '2026-07-01T12:00:00.000Z';
@@ -581,5 +582,52 @@ describe('csv cells', () => {
     expect(csvCell('-rest')).toBe(`"'-rest"`);
     expect(csvCell('@cmd')).toBe(`"'@cmd"`);
     expect(csvCell('ok "note"')).toBe(`"ok ""note"""`);
+  });
+});
+
+describe('date, order, pause and trend edge cases', () => {
+  it('clamps leap-day years to Feb 28 instead of rolling into March', () => {
+    expect(toDateKey(addYears(fromDateKey('2028-02-29'), -1))).toBe('2027-02-28');
+    expect(toDateKey(addYears(fromDateKey('2028-02-29'), 1))).toBe('2029-02-28');
+    expect(toDateKey(addYears(fromDateKey('2028-02-29'), 4))).toBe('2032-02-29');
+  });
+
+  it('keeps pause end dates valid when a clock steps backward', () => {
+    expect(closeHabitPauses([{ start: '2026-07-10' }], '2026-07-10', '2026-07-09')).toEqual([
+      { start: '2026-07-10', end: '2026-07-10' },
+    ]);
+    expect(closeHabitPauses(undefined, '2026-07-10', '2026-07-09')).toEqual([
+      { start: '2026-07-10', end: '2026-07-10' },
+    ]);
+    expect(closeHabitPauses([{ start: '2026-07-10' }], '2026-07-10', '2026-07-12')).toEqual([
+      { start: '2026-07-10', end: '2026-07-12' },
+    ]);
+  });
+
+  it('assigns new habit orders after the highest existing order', () => {
+    expect(nextHabitOrder([])).toBe(0);
+    expect(nextHabitOrder([{ order: 0 }, { order: 5 }])).toBe(6);
+  });
+
+  it('compares the trailing 30 days against the preceding 30 days', () => {
+    vi.useFakeTimers();
+    const end = fromDateKey('2026-07-30');
+    vi.setSystemTime(end);
+    const start = fromDateKey('2026-06-01');
+    const testHabit = habit({ metric: 'check', target: 1, unit: 'times', increment: 1, startDate: toDateKey(start) });
+    const entries: TrackerState['entries'] = {};
+    // 15 days done in prior window (Jun 1..Jun 30), 24 days done in current window (Jul 1..Jul 30).
+    for (let index = 0; index < 15; index += 1) {
+      entries[toDateKey(addDays(start, index))] = { [testHabit.id]: entry(1) };
+    }
+    for (let index = 0; index < 24; index += 1) {
+      entries[toDateKey(addDays(fromDateKey('2026-07-01'), index))] = { [testHabit.id]: entry(1) };
+    }
+    const comparison = getHabitRecentComparison(testHabit, tracker(testHabit, entries), end, 30);
+    // Today (Jul 30) is still open with no entry, so it is excluded from resolved periods.
+    expect(comparison.currentMet).toBe(24);
+    expect(comparison.currentPeriods).toBe(29);
+    expect(comparison.previousPeriods).toBe(30);
+    expect(comparison.deltaPoints).toBe(Math.round((24 / 29 - 15 / 30) * 100));
   });
 });

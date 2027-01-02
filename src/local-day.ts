@@ -24,7 +24,7 @@ export function watchLocalDay(
     }
     const midnight = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
     // Recheck the wall clock after sleep or a clock/timezone adjustment.
-    timeout = setTimeout(check, Math.min(60_000, midnight.getTime() - now.getTime()));
+    timeout = setTimeout(check, Math.max(100, Math.min(60_000, midnight.getTime() - now.getTime())));
   }
 
   windowEvents.addEventListener('focus', check);

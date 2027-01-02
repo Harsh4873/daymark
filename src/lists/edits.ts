@@ -187,7 +187,16 @@ export function addTask(
 export function updateTask(state: ListsState, now: string, taskId: string, patch: TaskPatch): ListsState {
   return changeTasks(state, [taskId], now, (task) => {
     if (task.deleted) return task;
-    const next: Task = { ...task, ...patch, title: patch.title ?? task.title, notes: patch.notes ?? task.notes };
+    const sectionId = patch.sectionId !== undefined && state.sections.some((list) => list.id === patch.sectionId && !list.deleted)
+      ? patch.sectionId
+      : task.sectionId;
+    const next: Task = {
+      ...task,
+      ...patch,
+      sectionId,
+      title: (patch.title ?? task.title).slice(0, MAX_TASK_TITLE),
+      notes: (patch.notes ?? task.notes).slice(0, MAX_TASK_NOTES),
+    };
     const unchanged = (Object.keys(patch) as Array<keyof TaskPatch>).every((key) => next[key] === task[key]);
     if (unchanged) return task;
     if (next.sectionId !== task.sectionId) {
@@ -306,7 +315,7 @@ export function importLists(
 
     const listId = target.id;
     const siblings = tasks.filter((task) => task.sectionId === listId && !task.deleted);
-    const known = new Set(siblings.map((task) => task.title.trim().toLowerCase()));
+    const known = new Set(siblings.filter((task) => !task.archivedAt).map((task) => task.title.trim().toLowerCase()));
     let order = lastOrder(siblings);
     for (const fields of wanted) {
       order += ORDER_GAP;
@@ -354,11 +363,11 @@ export function replaceLists(state: ListsState, now: string, incoming: ListsStat
     settings: { ...incoming.settings, updatedAt: now },
     sections: [
       ...incoming.sections.map((list) => ({ ...list, updatedAt: now })),
-      ...state.sections.filter((list) => !listIds.has(list.id)).map((list) => ({ ...list, deleted: true, updatedAt: now })),
+      ...state.sections.filter((list) => !listIds.has(list.id)).map((list) => (list.deleted ? list : { ...list, deleted: true, updatedAt: now })),
     ],
     tasks: [
       ...incoming.tasks.map((task) => ({ ...task, updatedAt: now })),
-      ...state.tasks.filter((task) => !taskIds.has(task.id)).map((task) => ({ ...task, deleted: true, updatedAt: now })),
+      ...state.tasks.filter((task) => !taskIds.has(task.id)).map((task) => (task.deleted ? task : { ...task, deleted: true, updatedAt: now })),
     ],
   };
 }

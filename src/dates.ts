@@ -28,7 +28,9 @@ export function addMonths(date: Date, amount: number) {
 }
 
 export function addYears(date: Date, amount: number) {
-  return new Date(date.getFullYear() + amount, date.getMonth(), date.getDate(), 12, 0, 0, 0);
+  const targetYear = date.getFullYear() + amount;
+  const lastDay = new Date(targetYear, date.getMonth() + 1, 0, 12).getDate();
+  return new Date(targetYear, date.getMonth(), Math.min(date.getDate(), lastDay), 12, 0, 0, 0);
 }
 
 export function differenceInCalendarDays(later: Date, earlier: Date) {

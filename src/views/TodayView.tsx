@@ -3,6 +3,7 @@ import {
   CheckCircle2,
   ChevronDown,
   ChevronRight,
+  ClipboardCopy,
   ClipboardPaste,
   Flame,
   Infinity as Anytime,
@@ -18,7 +19,7 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
-import { addDays, formatFullDate, getWeekDays, isAfterDate, isSameDate, toDateKey } from '../dates';
+import { addDays, formatFullDate, fromDateKey, getWeekDays, isAfterDate, isSameDate, toDateKey } from '../dates';
 import { SLOT_LABELS, TIME_SLOTS, type Daypart } from '../day-slots';
 import {
   formatNumber,
@@ -42,6 +43,7 @@ import type { Habit, PointsSettings, TimeSlot, TrackerState } from '../model';
 import { habitPointValue, taskPointValue, type Momentum } from '../points';
 import type { RoutineGroup } from '../routine';
 import { commitDraftAmount, type TrackerStore } from '../store';
+import { buildDailySummary } from '../summary';
 import { useCurrentDaypart } from '../useDailyDate';
 import { useSettled } from '../useSettled';
 import { useSwipeNavigation } from '../useSwipe';
@@ -448,7 +450,7 @@ function AddHabit({ slot, taken, onAdd, onTask, onMore, onClose }: {
         <button type="submit" className="button button-primary" disabled={!name.trim()} onMouseDown={(event) => event.preventDefault()}>
           <Plus aria-hidden="true" /> Habit
         </button>
-        <button type="button" className="quiet-action" disabled={!name.trim()} onClick={() => { onTask(name.trim()); setName(''); }}>
+        <button type="button" className="quiet-action" disabled={!name.trim()} onClick={() => { onTask(name.trim()); setName(''); inputRef.current?.focus(); }}>
           Task instead
         </button>
         <button type="button" className="quiet-action" onClick={() => onMore(name.trim())} aria-label="More options for this habit" title="More options">
@@ -483,11 +485,13 @@ export function TodayView({
   const [adding, setAdding] = useState<string | null>(null);
   // The habits that are open for editing, and whether each was below the open ones by then.
   const [expanded, setExpanded] = useState<ReadonlyMap<string, boolean>>(new Map());
+  const [todayFilter, setTodayFilter] = useState<'all' | 'left' | 'due'>('all');
   const [pointsOpen, setPointsOpen] = useState(false);
   const [routineLater, setRoutineLater] = useState(false);
   const nowSlot = useCurrentDaypart();
   const now = useNow();
   const dateKey = toDateKey(date);
+  const today = fromDateKey(todayKey);
   const dateIsToday = dateKey === todayKey;
   const eligible = habits.filter((habit) => isHabitScheduledOn(habit, date));
   const snapshot = getDaySnapshot(state, date, habits);
@@ -518,6 +522,7 @@ export function TodayView({
   useEffect(() => {
     setAdding(null);
     setExpanded(new Map());
+    setTodayFilter('all');
   }, [dateKey]);
 
   function isSkipped(habit: Habit) {
@@ -532,6 +537,16 @@ export function TodayView({
   const shownTasks = tasks
     ? [...Object.values(tasks.slots).flat(), ...tasks.lists.flatMap((group) => group.tasks)]
     : finishedTasks;
+  const dueTasks = useMemo(() => {
+    if (!tasks) return [];
+    const priorityRank = { high: 0, medium: 1, low: 2 } as const;
+    return shownTasks
+      .filter((item) => !item.done && item.task.due && item.task.due <= todayKey)
+      .sort((a, b) => (a.task.due ?? '').localeCompare(b.task.due ?? '')
+        || (priorityRank[a.task.priority ?? 'low'] - priorityRank[b.task.priority ?? 'low']));
+  }, [tasks, shownTasks, todayKey]);
+  const hasOverdue = dueTasks.some((item) => (item.task.due ?? '') < todayKey);
+  const activeFilter: 'all' | 'left' | 'due' = todayFilter === 'due' && (!dateIsToday || !dueTasks.length) ? 'all' : todayFilter;
   const settled = useSettled([
     ...eligible.filter((habit) => isFinished(habit) || isSkipped(habit)).map((habit) => habit.id),
     ...shownTasks.filter((item) => item.done).map((item) => item.task.id),
@@ -583,14 +598,31 @@ export function TodayView({
 
   /** Habits, then tasks, with the finished ones of both at the bottom. */
   function renderRows(sectionHabits: Habit[], sectionTasks: TodayTask[] = [], inList = false) {
+    const visibleHabits = activeFilter === 'left'
+      ? sectionHabits.filter((habit) => getHabitDayAttention(habit, date, state) === 'open')
+      : sectionHabits;
+    const visibleTasks = activeFilter === 'left'
+      ? sectionTasks.filter((item) => !item.done)
+      : sectionTasks;
     const rows = [
-      ...sectionHabits.map((habit) => ({ id: habit.id, row: renderHabit(habit) })),
-      ...sectionTasks.map((item) => ({
+      ...visibleHabits.map((habit) => ({ id: habit.id, row: renderHabit(habit) })),
+      ...visibleTasks.map((item) => ({
         id: item.task.id,
         row: <TaskCard item={item} lists={lists} inList={inList} points={showPoints ? taskPointValue(item.task) : undefined} key={item.task.id} />,
       })),
     ];
     return finishedLast(rows, ({ id }) => isBelow(id)).map(({ row }) => row);
+  }
+
+  async function copySummary() {
+    const text = buildDailySummary(state, lists.state, date, todayKey);
+    try {
+      if (!navigator.clipboard?.writeText) throw new Error('Clipboard unavailable');
+      await navigator.clipboard.writeText(text);
+      lists.showToast(dateIsToday ? 'Copied today’s summary' : 'Copied day summary');
+    } catch {
+      lists.showToast('Couldn’t copy to clipboard here');
+    }
   }
 
   function pasteLines(text: string, listId?: string) {
@@ -625,9 +657,15 @@ export function TodayView({
     const daypart: Daypart | undefined = slot === 'anytime' ? undefined : slot;
     const slotHabits = dailyHabits.filter((habit) => habit.timeSlot === slot);
     const slotTasks = (daypart && tasks?.slots[daypart]) ?? [];
-    // Today always shows its three parts, so there is a place to add to each of them.
+    const shownSlotHabits = activeFilter === 'left'
+      ? slotHabits.filter((habit) => getHabitDayAttention(habit, date, state) === 'open')
+      : slotHabits;
+    const shownSlotTasks = activeFilter === 'left'
+      ? slotTasks.filter((item) => !item.done)
+      : slotTasks;
+    // Today always shows its three parts while unfiltered, so there is a place to add to each of them.
     const canAdd = dateIsToday && daypart !== undefined;
-    if (!slotHabits.length && !slotTasks.length && !canAdd) return null;
+    if (!shownSlotHabits.length && !shownSlotTasks.length && (!canAdd || activeFilter !== 'all')) return null;
     return (
       <section className="checkin-section" key={slot}>
         <SectionHeading
@@ -672,7 +710,7 @@ export function TodayView({
           <div className="next-up-copy">
             <span className="next-up-label">Next up, {slotName}</span>
             <strong>{habit.name}</strong>
-            <small>{habit.metric === 'check' ? habit.category : `${formatValue(habit.target, habit)} today`}{showPoints ? `, +${habitPointValue(habit)} points` : ''}</small>
+            <small>{habit.metric === 'check' ? habit.category : `${habit.direction === 'atMost' ? '≤ ' : ''}${formatValue(habit.target, habit)} today`}{showPoints ? `, +${habitPointValue(habit)} points` : ''}</small>
           </div>
           <div className="next-up-actions">
             {habit.metric === 'check' ? (
@@ -737,7 +775,7 @@ export function TodayView({
         <section className="week-strip" aria-label={`Week of ${stripDays[0].toLocaleDateString('en-US', { month: 'long', day: 'numeric' })}`}>
           {stripDays.map((day) => {
             const daySnapshot = getDaySnapshot(state, day);
-            const future = isAfterDate(day, new Date());
+            const future = isAfterDate(day, today);
             const level = future || daySnapshot.scheduled === 0 ? 0 : getIntensityLevel(daySnapshot.score);
             const selected = isSameDate(day, date);
             const status = future ? undefined : momentum.statusByDay.get(toDateKey(day));
@@ -781,16 +819,66 @@ export function TodayView({
         />
       )}
 
-      {left === 0 && done > 0 && (
+      {left === 0 && done > 0 && activeFilter === 'all' && (
         <div className="day-complete" role="status">
           <CheckCircle2 aria-hidden="true" />
           <strong>{dateIsToday ? 'All done for today' : 'All done'}</strong>
         </div>
       )}
 
-      {TIME_SLOTS.map(renderSlot)}
+      {!isEmpty && (
+        <div className="today-controls" role="toolbar" aria-label="Today view controls">
+          <div className="filter-pills" role="group" aria-label="Filter items">
+            <button
+              type="button"
+              className={activeFilter === 'all' ? 'filter-pill is-active' : 'filter-pill'}
+              aria-pressed={activeFilter === 'all'}
+              onClick={() => setTodayFilter('all')}
+            >
+              All
+            </button>
+            <button
+              type="button"
+              className={activeFilter === 'left' ? 'filter-pill is-active' : 'filter-pill'}
+              aria-pressed={activeFilter === 'left'}
+              onClick={() => setTodayFilter('left')}
+            >
+              Left <span>{left}</span>
+            </button>
+            {dateIsToday && dueTasks.length > 0 && (
+              <button
+                type="button"
+                className={`filter-pill${hasOverdue ? ' is-overdue' : ''}${activeFilter === 'due' ? ' is-active' : ''}`}
+                aria-pressed={activeFilter === 'due'}
+                onClick={() => setTodayFilter('due')}
+              >
+                {hasOverdue ? 'Due & overdue' : 'Due today'} <span>{dueTasks.length}</span>
+              </button>
+            )}
+          </div>
+          <button type="button" className="quiet-action copy-summary-btn" onClick={() => void copySummary()}>
+            <ClipboardCopy aria-hidden="true" />
+            <span>Copy summary</span>
+          </button>
+        </div>
+      )}
 
-      {flexibleHabits.length > 0 && (
+      {activeFilter === 'due' && (
+        <section className="checkin-section">
+          <SectionHeading done={0} total={dueTasks.length}>
+            {hasOverdue ? 'Due & overdue' : 'Due today'}
+          </SectionHeading>
+          <div className="habit-row-list">
+            {dueTasks.map((item) => (
+              <TaskCard item={item} lists={lists} points={showPoints ? taskPointValue(item.task) : undefined} key={item.task.id} />
+            ))}
+          </div>
+        </section>
+      )}
+
+      {activeFilter !== 'due' && TIME_SLOTS.map(renderSlot)}
+
+      {activeFilter !== 'due' && flexibleHabits.length > 0 && (activeFilter !== 'left' || flexibleHabits.some((habit) => getHabitDayAttention(habit, date, state) === 'open')) && (
         <section className="checkin-section">
           <SectionHeading
             done={flexibleHabits.filter(isFinished).length}
@@ -804,7 +892,14 @@ export function TodayView({
         </section>
       )}
 
-      {finishedTasks.length > 0 && (
+      {activeFilter === 'left' && left === 0 && done > 0 && (
+        <div className="day-complete" role="status">
+          <CheckCircle2 aria-hidden="true" />
+          <strong>Nothing left {dateIsToday ? 'for today' : 'on this day'}</strong>
+        </div>
+      )}
+
+      {activeFilter === 'all' && finishedTasks.length > 0 && (
         <section className="checkin-section">
           <SectionHeading done={finishedTasks.length} total={finishedTasks.length}>Finished tasks</SectionHeading>
           <div className="habit-row-list">
@@ -813,45 +908,49 @@ export function TodayView({
         </section>
       )}
 
-      {tasks && tasks.lists.length > 0 && (
+      {activeFilter !== 'due' && tasks && tasks.lists.length > 0 && (
         <div className="today-lists">
-          {tasks.lists.map(({ list, tasks: items }) => (
-            <section className="checkin-section" style={listStyle(list)} key={list.id}>
-              <SectionHeading
-                done={items.filter((item) => item.done).length}
-                total={items.length}
-                onAdd={() => {
-                  if (list.collapsed) lists.updateList(list.id, { collapsed: false });
-                  setAdding(list.id);
-                }}
-                addLabel={`Add a task to ${list.title}`}
-              >
-                <button
-                  type="button"
-                  className="list-toggle"
-                  onClick={() => lists.updateList(list.id, { collapsed: !list.collapsed })}
-                  aria-expanded={!list.collapsed}
+          {tasks.lists.map(({ list, tasks: items }) => {
+            const shownListItems = activeFilter === 'left' ? items.filter((item) => !item.done) : items;
+            if (activeFilter === 'left' && !shownListItems.length) return null;
+            return (
+              <section className="checkin-section" style={listStyle(list)} key={list.id}>
+                <SectionHeading
+                  done={items.filter((item) => item.done).length}
+                  total={items.length}
+                  onAdd={() => {
+                    if (list.collapsed) lists.updateList(list.id, { collapsed: false });
+                    setAdding(list.id);
+                  }}
+                  addLabel={`Add a task to ${list.title}`}
                 >
-                  <i className="list-dot" aria-hidden="true" />
-                  {list.title}
-                  <ChevronDown aria-hidden="true" />
-                </button>
-              </SectionHeading>
-              {!list.collapsed && (
-                <div className="habit-row-list">
-                  {renderRows([], items, true)}
-                  {adding === list.id && (
-                    <AddTask
-                      label={`Add to ${list.title}`}
-                      onAdd={(title) => lists.addTask(title, { listId: list.id })}
-                      onPasteLines={(text) => pasteLines(text, list.id)}
-                      onClose={() => setAdding(null)}
-                    />
-                  )}
-                </div>
-              )}
-            </section>
-          ))}
+                  <button
+                    type="button"
+                    className="list-toggle"
+                    onClick={() => lists.updateList(list.id, { collapsed: !list.collapsed })}
+                    aria-expanded={!list.collapsed}
+                  >
+                    <i className="list-dot" aria-hidden="true" />
+                    {list.title}
+                    <ChevronDown aria-hidden="true" />
+                  </button>
+                </SectionHeading>
+                {!list.collapsed && (
+                  <div className="habit-row-list">
+                    {renderRows([], items, true)}
+                    {adding === list.id && (
+                      <AddTask
+                        label={`Add to ${list.title}`}
+                        onAdd={(title) => lists.addTask(title, { listId: list.id })}
+                        onPasteLines={(text) => pasteLines(text, list.id)}
+                        onClose={() => setAdding(null)}
+                      />
+                    )}
+                  </div>
+                )}
+              </section>
+            );
+          })}
         </div>
       )}
 

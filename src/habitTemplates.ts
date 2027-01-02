@@ -25,6 +25,32 @@ export function createHabit(overrides: Partial<Habit> = {}): Habit {
   };
 }
 
+/** Creates an unlocked copy of an existing habit starting on `startDate` so changing a locked goal takes one step. */
+export function duplicateHabit(source: Habit, startDate = toDateKey(new Date())): Habit {
+  const copy = createHabit({
+    name: `${source.name} copy`,
+    category: source.category,
+    icon: source.icon,
+    glyph: source.glyph,
+    color: source.color,
+    metric: source.metric,
+    target: source.target,
+    unit: source.unit,
+    period: source.period,
+    direction: source.direction,
+    schedule: source.schedule.type === 'selectedDays'
+      ? { type: 'selectedDays', days: [...source.schedule.days] }
+      : { ...source.schedule },
+    timeSlot: source.timeSlot,
+    increment: source.increment,
+    points: source.points,
+    startDate,
+  });
+  if (copy.glyph === undefined) delete copy.glyph;
+  if (copy.points === undefined) delete copy.points;
+  return copy;
+}
+
 export const QUICK_STARTS: Array<{ label: string; copy: string; habit: Partial<Habit> }> = [
   {
     label: 'Meditate',

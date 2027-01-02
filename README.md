@@ -6,16 +6,17 @@ https://harsh.bet/daymark/
 
 ## What it does
 
-- Today puts habits and tasks together under Morning, Afternoon and Evening, with everything else below.
+- Today puts habits and tasks together under Morning, Afternoon and Evening, with everything else below, plus **All** / **Left** / **Due** filters and one-tap **Copy summary** as plain text.
 - A daily goal, a day streak with shields, points, combos and levels, a reward and a forfeit, and a Next up card. These came from Slate.
 - Over 50 habit icons. A new habit gets an icon and a color from its name.
 - Tasks that are really a daily routine, such as lists named for a time of day, can be turned into habits. The tasks are archived, not deleted.
-- Lists hold tasks with a time of day, a start time, a due date, a priority and notes. A list can start over every day.
+- Lists hold tasks with a time of day, a start time, a due date, a priority and notes, with due/priority filters and non-destructive sorting. A list can start over every day.
 - Paste a whole list and its headings turn into times of day or new lists.
 - Any task can have a timer, with breaks.
 - Habits can be done / not done, a count, a time, a distance or any amount with a unit.
 - Goals are "reach at least" or "stay at or below", with daily, selected-day, interval, weekly and monthly schedules.
-- Week, Month and Year pages, plus a history page for each habit with streaks, a year of days and notes.
+- Week, Month and Year pages, plus a history page for each habit with streaks, a 30-day trend, a year of days, notes and one-click duplication for changing locked goals.
+- Keyboard shortcuts for navigation, stepping periods, adding items and searching (`?` opens the list).
 - Works offline and installs as an app.
 - Everything is saved in the browser, with a backup file and a CSV export of habit entries. Sync is only set up for the site owner.
 
@@ -39,7 +40,8 @@ npm run build
 | Path | What it holds |
 | --- | --- |
 | `src/model.ts` | Habit and entry types |
-| `src/metrics.ts` | Goals, streaks, strength and day scores |
+| `src/metrics.ts` | Goals, streaks, strength, 30-day trends and day scores |
+| `src/summary.ts` | Plain-text daily summary builder |
 | `src/points.ts` | Daily goal, streak, shields, points and levels, worked out from check-ins |
 | `src/icons.tsx`, `src/habitLook.ts` | Habit icons, and the icon and color a name suggests |
 | `src/routine.ts` | Finding routine tasks and turning them into habits |

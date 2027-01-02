@@ -1,4 +1,4 @@
-import type { Daypart } from '../day-slots';
+import { daypartForMinutes, type Daypart } from '../day-slots';
 import type { NewList, NewTask } from './edits';
 import {
   MAX_LIST_TITLE,
@@ -201,7 +201,11 @@ export function parseText(text: string, fallbackTitle: string): PastePreview {
     }
     current ??= openList(fallbackTitle);
     const part = line.daypart ?? daypart;
-    lastTask = { ...readLeadingTime(title, part), done: line.done, ...(part ? { daypart: part } : {}) };
+    const timed = readLeadingTime(title, part);
+    const resolvedPart = part !== undefined && timed.startMin !== undefined
+      ? daypartForMinutes(timed.startMin)
+      : part;
+    lastTask = { ...timed, done: line.done, ...(resolvedPart ? { daypart: resolvedPart } : {}) };
     current.tasks.push(lastTask);
   }
   if (pending) unused.push(pending.title);

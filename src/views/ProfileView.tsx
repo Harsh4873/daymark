@@ -7,6 +7,7 @@ import {
   CircleAlert,
   Cloud,
   CloudOff,
+  Copy,
   Database,
   Download,
   Edit3,
@@ -31,7 +32,7 @@ import { SLOT_LABELS, TIME_SLOTS } from '../day-slots';
 import { ALL_GLYPHS, glyphComponent, glyphFields, glyphLabel, glyphOf, HabitGlyph } from '../icons';
 import { lookFields, suggestLook } from '../habitLook';
 import { HABIT_POINT_PRESETS, habitPointValue } from '../points';
-import { liveLists, liveTasks } from '../lists/model';
+import { INBOX_ID, liveLists, liveTasks } from '../lists/model';
 import type { Lists } from '../lists/useLists';
 import { getHabitStats, goalLabel, scheduleLabel } from '../metrics';
 import {
@@ -42,7 +43,7 @@ import {
   type MetricType,
   type TrackerState,
 } from '../model';
-import { createHabit, QUICK_STARTS } from '../habitTemplates';
+import { createHabit, duplicateHabit, QUICK_STARTS } from '../habitTemplates';
 import type { TrackerStore } from '../store';
 import { HabitBadge, ProgressBar, ViewHeader, habitStyle, themeHabitColor, useBackdropDismiss, useModalDialog } from '../ui';
 import type { DaymarkSync, GenerationConflictChoice, SyncStatus } from '../useDaymarkSync';
@@ -276,7 +277,7 @@ export function HabitEditor({ initial, measurementLocked, onClose, onSave }: {
               </label>
               <label className="field">
                 <span>The + button adds</span>
-                <input type="number" min="0.01" step="any" value={habit.increment} onChange={(event) => update({ increment: Math.max(0.01, Number(event.target.value)) })} disabled={habit.metric === 'check' || measurementLocked} />
+                <input type="number" min="0.01" step="any" value={habit.increment} onChange={(event) => update({ increment: Number(event.target.value) })} disabled={habit.metric === 'check' || measurementLocked} />
               </label>
             </div>
           </fieldset>
@@ -324,7 +325,7 @@ export function HabitEditor({ initial, measurementLocked, onClose, onSave }: {
             {habit.period === 'day' && habit.schedule.type === 'interval' && (
               <div className="interval-fields">
                 <span>Repeat every</span>
-                <input type="number" min="1" max="365" step="1" value={habit.schedule.every} onChange={(event) => update({ schedule: { type: 'interval', every: Math.max(1, Number(event.target.value)), unit: habit.schedule.type === 'interval' ? habit.schedule.unit : 'day' } })} disabled={measurementLocked} />
+                <input type="number" min="1" max="365" step="1" value={habit.schedule.every} onChange={(event) => update({ schedule: { type: 'interval', every: Number(event.target.value), unit: habit.schedule.type === 'interval' ? habit.schedule.unit : 'day' } })} disabled={measurementLocked} />
                 <select value={habit.schedule.unit} onChange={(event) => update({ schedule: { type: 'interval', every: habit.schedule.type === 'interval' ? habit.schedule.every : 1, unit: event.target.value as 'day' | 'week' } })} disabled={measurementLocked}>
                   <option value="day">day(s)</option>
                   <option value="week">week(s)</option>
@@ -465,8 +466,9 @@ export function ProfileView({
   const active = state.habits.filter((habit) => !habit.archivedAt);
   const archived = state.habits.filter((habit) => habit.archivedAt);
   const entryCount = Object.values(state.entries).reduce((sum, day) => sum + Object.keys(day).length, 0);
-  // The empty Inbox every device starts with is nothing to lose.
-  const hasLists = liveTasks(lists.state).length > 0 || liveLists(lists.state).length > 1;
+  // The empty Inbox every device starts with is nothing to lose. Archived lists still count.
+  const hasLists = lists.state.tasks.some((task) => !task.deleted)
+    || lists.state.sections.some((list) => !list.deleted && list.id !== INBOX_ID);
   const everyDevice = sync.user ? 'across every signed-in device' : 'on this device';
   const syncPresentation = SYNC_PRESENTATION[sync.status];
   const SyncIcon = syncPresentation.icon;
@@ -585,7 +587,7 @@ export function ProfileView({
         title="Habits"
         sub={active.length ? undefined : 'Nothing here yet. Pick an idea below or make your own.'}
       >
-        <button type="button" className="button button-primary" onClick={() => setEditor({ habit: createHabit(), locked: false })}><Plus aria-hidden="true" /> New habit</button>
+        <button type="button" className="button button-primary" data-new-habit="" onClick={() => setEditor({ habit: createHabit(), locked: false })}><Plus aria-hidden="true" /> New habit</button>
       </ViewHeader>
 
       {sync.conflict && (
@@ -646,8 +648,9 @@ export function ProfileView({
                   <div className="library-actions">
                     <button type="button" onClick={() => moveHabit(habit.id, -1)} disabled={index === 0} aria-label={`Move ${habit.name} up`}><ArrowUp aria-hidden="true" /></button>
                     <button type="button" onClick={() => moveHabit(habit.id, 1)} disabled={index === active.length - 1} aria-label={`Move ${habit.name} down`}><ArrowDown aria-hidden="true" /></button>
-                    <button type="button" onClick={() => editHabit(habit)} aria-label={`Edit ${habit.name}`}><Edit3 aria-hidden="true" /></button>
-                    <button type="button" onClick={() => archiveHabit(habit.id, true)} aria-label={`Archive ${habit.name}`}><Archive aria-hidden="true" /></button>
+                    <button type="button" onClick={() => setEditor({ habit: duplicateHabit(habit), locked: false })} aria-label={`Duplicate ${habit.name}`} title="Duplicate habit"><Copy aria-hidden="true" /></button>
+                    <button type="button" onClick={() => editHabit(habit)} aria-label={`Edit ${habit.name}`} title="Edit habit"><Edit3 aria-hidden="true" /></button>
+                    <button type="button" onClick={() => archiveHabit(habit.id, true)} aria-label={`Archive ${habit.name}`} title="Archive habit"><Archive aria-hidden="true" /></button>
                   </div>
                 </article>
               );

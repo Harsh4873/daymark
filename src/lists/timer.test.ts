@@ -83,7 +83,7 @@ describe('a saved timer', () => {
   it('is dropped when it makes no sense', () => {
     for (const bad of [
       null, 42, 'nope', { ...focus(), taskId: '' }, { ...focus(), phase: 'nap' }, { ...focus(), paused: 'yes' },
-      { ...focus(), startedAt: Number.NaN }, { ...focus(), durationMs: -1 }, { ...focus(), focusStreak: Infinity },
+      { ...focus(), startedAt: Number.NaN }, { ...focus(), durationMs: -1 }, { ...focus(), durationMs: 0 }, { ...focus(), focusStreak: Infinity },
     ]) expect(parseTimer(bad)).toBeNull();
   });
 });

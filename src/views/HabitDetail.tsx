@@ -15,6 +15,8 @@ import {
   describeHabitHeatCell,
   formatNumber,
   formatValue,
+  getHabitPeriodProgress,
+  getHabitRecentComparison,
   getHabitStats,
   getHabitStrength,
   getIntensityLevel,
@@ -44,20 +46,26 @@ export function HabitDetail({ habit, state, onClose, onEdit, openDay }: HabitDet
   const dismissBackdrop = useBackdropDismiss(onClose);
   useModalDialog(dialogRef, onClose);
 
-  const today = fromDateKey(toDateKey(new Date()));
-  const stats = useMemo(() => getHabitStats(habit, state), [habit, state]);
-  const strength = useMemo(() => getHabitStrength(habit, state), [habit, state]);
+  const todayKey = toDateKey(new Date());
+  const today = fromDateKey(todayKey);
+  const stats = useMemo(() => getHabitStats(habit, state, today), [habit, state, todayKey]);
+  const strength = useMemo(() => getHabitStrength(habit, state, today), [habit, state, todayKey]);
   const strengthMonthAgo = useMemo(
     () => getHabitStrength(habit, state, addDays(today, -30)),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [habit, state],
+    [habit, state, todayKey],
+  );
+  const recent = useMemo(
+    () => getHabitRecentComparison(habit, state, today, 30),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [habit, state, todayKey],
   );
   const strengthDelta = Math.round((strength - strengthMonthAgo) * 100);
 
   const days = useMemo(
     () => getRollingHeatmapDays(today, state.profile.weekStartsOn),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [state.profile.weekStartsOn],
+    [state.profile.weekStartsOn, todayKey],
   );
   const monthRows = useMemo(() => groupDaysByMonth(days), [days]);
 
@@ -65,7 +73,16 @@ export function HabitDetail({ habit, state, onClose, onEdit, openDay }: HabitDet
     const counts = [0, 0, 0, 0, 0, 0, 0];
     Object.entries(state.entries).forEach(([dateKey, entries]) => {
       const entry = entries[habit.id];
-      if (!hasLoggedValue(entry) || entry!.value <= 0) return;
+      if (!hasLoggedValue(entry)) return;
+      if (habit.direction === 'atMost') {
+        const day = fromDateKey(dateKey);
+        const within = habit.period === 'day'
+          ? entry!.value <= habit.target
+          : getHabitPeriodProgress(habit, day, state).value <= habit.target;
+        if (!within) return;
+      } else if (entry!.value <= 0) {
+        return;
+      }
       counts[fromDateKey(dateKey).getDay()] += 1;
     });
     const max = Math.max(...counts, 1);
@@ -76,7 +93,7 @@ export function HabitDetail({ habit, state, onClose, onEdit, openDay }: HabitDet
       count: counts[weekday],
       ratio: counts[weekday] / max,
     }));
-  }, [state.entries, habit.id, state.profile.weekStartsOn]);
+  }, [state, habit]);
 
   const recentNotes = useMemo(() => {
     return Object.entries(state.entries)
@@ -192,6 +209,15 @@ export function HabitDetail({ habit, state, onClose, onEdit, openDay }: HabitDet
               <span>Goals met</span>
               <strong>{Math.round(stats.consistency * 100)}%</strong>
               <small>of {stats.periods} {habit.period}{stats.periods === 1 ? '' : 's'}</small>
+            </div>
+            <div className="detail-stat">
+              <span>Last 30 days</span>
+              <strong>{Math.round(recent.currentRatio * 100)}%</strong>
+              <small className={recent.deltaPoints === null ? undefined : recent.deltaPoints >= 0 ? 'delta-up' : 'delta-down'}>
+                {recent.deltaPoints === null
+                  ? `${recent.currentMet} of ${recent.currentPeriods} met`
+                  : `${recent.deltaPoints >= 0 ? '+' : ''}${recent.deltaPoints} pts vs prior 30`}
+              </small>
             </div>
             <div className="detail-stat">
               <span>Total</span>

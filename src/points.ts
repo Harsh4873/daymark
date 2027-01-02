@@ -301,7 +301,9 @@ export function countdownToMidnight(now = new Date()) {
   midnight.setHours(24, 0, 0, 0);
   const minutes = Math.max(0, Math.round((midnight.getTime() - now.getTime()) / 60_000));
   const hours = Math.floor(minutes / 60);
-  return hours > 0 ? `${hours} hr ${minutes % 60} min left today` : `${minutes} min left today`;
+  const rem = minutes % 60;
+  if (hours > 0) return rem > 0 ? `${hours} hr ${rem} min left today` : `${hours} hr left today`;
+  return `${minutes} min left today`;
 }
 
 /* Slate's saved streak, read once so its points carry on here. Slate's own copy is left as it is. */

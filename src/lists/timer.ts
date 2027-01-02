@@ -93,7 +93,7 @@ export function parseTimer(value: unknown): RunningTimer | null {
   const { taskId, phase, startedAt, durationMs, elapsedBeforePauseMs, paused, focusStreak } = value as Record<string, unknown>;
   if (typeof taskId !== 'string' || !taskId || typeof paused !== 'boolean') return null;
   if (phase !== 'focus' && phase !== 'short-break' && phase !== 'long-break') return null;
-  if (!isAmount(startedAt) || !isAmount(durationMs) || !isAmount(elapsedBeforePauseMs) || !isAmount(focusStreak)) return null;
+  if (!isAmount(startedAt) || !isAmount(durationMs) || durationMs <= 0 || !isAmount(elapsedBeforePauseMs) || !isAmount(focusStreak)) return null;
   return { taskId, phase, startedAt, durationMs, elapsedBeforePauseMs, paused, focusStreak };
 }
 

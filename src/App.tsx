@@ -9,6 +9,7 @@ import {
   ListChecks,
   ListTodo,
   HardDrive,
+  Keyboard,
   LoaderCircle,
   Moon,
   Settings,
@@ -17,7 +18,7 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { clampToToday } from './dates';
+import { addDays, addMonths, addYears, advanceRollingYear, clampToToday, startOfWeek, isSameDate } from './dates';
 import { takePlannerGoals } from './lists/planner';
 import { useListsStore } from './lists/store';
 import { getTodayTasks } from './lists/today';
@@ -30,6 +31,7 @@ import { findRoutineItems, planRoutineMove } from './routine';
 import { useTrackerStore } from './store';
 import { useDailyDate } from './useDailyDate';
 import { useDaymarkSync, type SyncStatus } from './useDaymarkSync';
+import { Dialog } from './ui';
 import { HabitDetail } from './views/HabitDetail';
 import { ListsDialogs, ListsTray } from './views/ListsOverlays';
 import { ListsView, focusAddField } from './views/ListsView';
@@ -117,7 +119,9 @@ export default function App() {
   const [monthDate, setMonthDate] = useState(new Date());
   const [yearDate, setYearDate] = useState(new Date());
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const settingsRef = useRef<HTMLDivElement>(null);
+  const settingsButtonRef = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
     if (!settingsOpen) return;
@@ -127,13 +131,26 @@ export default function App() {
       }
     };
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') setSettingsOpen(false);
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        setSettingsOpen(false);
+        settingsButtonRef.current?.focus();
+      }
     };
+    const onFocusOut = (event: FocusEvent) => {
+      const next = event.relatedTarget as Node | null;
+      if (next && settingsRef.current && !settingsRef.current.contains(next)) {
+        setSettingsOpen(false);
+      }
+    };
+    const menuNode = settingsRef.current;
     document.addEventListener('mousedown', onPointerDown);
     document.addEventListener('keydown', onKeyDown);
+    menuNode?.addEventListener('focusout', onFocusOut);
     return () => {
       document.removeEventListener('mousedown', onPointerDown);
       document.removeEventListener('keydown', onKeyDown);
+      menuNode?.removeEventListener('focusout', onFocusOut);
     };
   }, [settingsOpen]);
   const [detailHabitId, setDetailHabitId] = useState<string | null>(null);
@@ -154,6 +171,83 @@ export default function App() {
     window.addEventListener('hashchange', onHashChange);
     return () => window.removeEventListener('hashchange', onHashChange);
   }, []);
+
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.metaKey || event.ctrlKey || event.altKey || event.isComposing) return;
+      const target = event.target instanceof Element ? event.target : null;
+      if (target?.closest('input, textarea, select, [contenteditable="true"]')) return;
+      if (document.querySelector('[role="dialog"]')) return;
+
+      const key = event.key.toLowerCase();
+      if (event.key === '?') {
+        event.preventDefault();
+        setShortcutsOpen((open) => !open);
+        return;
+      }
+      if (key === 't' || key === '1') { event.preventDefault(); navigate('daily'); return; }
+      if (key === 'w' || key === '2') { event.preventDefault(); navigate('weekly'); return; }
+      if (key === 'm' || key === '3') { event.preventDefault(); navigate('monthly'); return; }
+      if (key === 'y' || key === '4') { event.preventDefault(); navigate('year'); return; }
+      if (key === 'l') { event.preventDefault(); navigate('lists'); return; }
+      if (key === 'h') { event.preventDefault(); navigate('profile'); return; }
+      if (event.key === '/') {
+        event.preventDefault();
+        if (view !== 'lists') {
+          navigate('lists');
+          window.requestAnimationFrame(() => {
+            window.requestAnimationFrame(() => document.querySelector<HTMLInputElement>('.lists-search input')?.focus());
+          });
+        } else {
+          document.querySelector<HTMLInputElement>('.lists-search input')?.focus();
+        }
+        return;
+      }
+      if (key === 'n') {
+        event.preventDefault();
+        if (view === 'daily') {
+          const input = document.querySelector<HTMLInputElement>('.today-add input');
+          input?.scrollIntoView({ block: 'center' });
+          input?.focus();
+        } else if (view === 'lists') {
+          lists.openDialog({ type: 'list' });
+        } else if (view === 'profile') {
+          document.querySelector<HTMLButtonElement>('[data-new-habit]')?.click();
+        }
+        return;
+      }
+      if (event.key === '[' || event.key === ']') {
+        const direction = event.key === '[' ? -1 : 1;
+        const today = new Date();
+        if (view === 'daily') {
+          event.preventDefault();
+          setDailyDate(clampToToday(addDays(dailyDate, direction)));
+        } else if (view === 'weekly') {
+          const weekStart = startOfWeek(today, store.state?.profile.weekStartsOn ?? 1);
+          const candidate = addDays(weekDate, direction * 7);
+          if (direction < 0 || !isSameDate(startOfWeek(weekDate, store.state?.profile.weekStartsOn ?? 1), weekStart)) {
+            event.preventDefault();
+            setWeekDate(candidate);
+          }
+        } else if (view === 'monthly') {
+          const currentMonth = monthDate.getFullYear() === today.getFullYear() && monthDate.getMonth() === today.getMonth();
+          if (direction < 0 || !currentMonth) {
+            event.preventDefault();
+            setMonthDate(addMonths(monthDate, direction));
+          }
+        } else if (view === 'year') {
+          event.preventDefault();
+          if (direction < 0) setYearDate(addYears(yearDate, -1));
+          else {
+            const next = advanceRollingYear(yearDate, today, store.state?.profile.weekStartsOn ?? 1);
+            if (next) setYearDate(next);
+          }
+        }
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  });
 
   useEffect(() => {
     const media = window.matchMedia('(prefers-color-scheme: light)');
@@ -315,6 +409,7 @@ export default function App() {
           </button>
           <div className="settings-menu" ref={settingsRef}>
             <button
+              ref={settingsButtonRef}
               type="button"
               className={`settings-trigger ${settingsOpen || view === 'profile' || view === 'lists' ? 'active' : ''}`}
               aria-expanded={settingsOpen}
@@ -356,6 +451,21 @@ export default function App() {
                   {resolvedTheme === 'dark' ? <Sun aria-hidden="true" /> : <Moon aria-hidden="true" />}
                   <span>
                     <strong>{resolvedTheme === 'dark' ? 'Light theme' : 'Dark theme'}</strong>
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  role="menuitem"
+                  className="settings-item"
+                  onClick={() => {
+                    setSettingsOpen(false);
+                    setShortcutsOpen(true);
+                  }}
+                >
+                  <Keyboard aria-hidden="true" />
+                  <span>
+                    <strong>Keyboard shortcuts</strong>
+                    <small>Press ? anytime</small>
                   </span>
                 </button>
               </div>
@@ -467,6 +577,7 @@ export default function App() {
           }}
         />
       )}
+      {shortcutsOpen && <ShortcutsDialog onClose={() => setShortcutsOpen(false)} />}
 
       <footer className="app-footer">
         <span>{sync.user ? 'Saved on this device and synced' : 'Saved in this browser'}</span>
@@ -484,5 +595,33 @@ export default function App() {
         ))}
       </nav>
     </div>
+  );
+}
+
+const SHORTCUTS: Array<{ keys: string[]; label: string }> = [
+  { keys: ['T', '1'], label: 'Go to Today' },
+  { keys: ['W', '2'], label: 'Go to Week' },
+  { keys: ['M', '3'], label: 'Go to Month' },
+  { keys: ['Y', '4'], label: 'Go to Year' },
+  { keys: ['L'], label: 'Open Lists' },
+  { keys: ['H'], label: 'Open Habits' },
+  { keys: ['[', ']'], label: 'Previous or next period' },
+  { keys: ['N'], label: 'Add a task, list or habit' },
+  { keys: ['/'], label: 'Search tasks' },
+  { keys: ['?'], label: 'Show this list' },
+];
+
+function ShortcutsDialog({ onClose }: { onClose: () => void }) {
+  return (
+    <Dialog title="Keyboard shortcuts" narrow onClose={onClose}>
+      <dl className="shortcuts-list">
+        {SHORTCUTS.map(({ keys, label }) => (
+          <div key={label}>
+            <dt>{label}</dt>
+            <dd>{keys.map((key) => <kbd key={key}>{key}</kbd>)}</dd>
+          </div>
+        ))}
+      </dl>
+    </Dialog>
   );
 }

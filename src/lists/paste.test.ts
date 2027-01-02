@@ -198,12 +198,13 @@ describe('time of day', () => {
   });
 
   it('takes a clock time off the front of a task', () => {
-    const { lists } = paste('- 9:00am-11:30am Deep work\n- 7pm Call home\n- 6:30 AM: Wake up\nAfternoon\n- 3:15 Review');
+    const { lists } = paste('- 9:00am-11:30am Deep work\n- 7pm Call home\n- 6:30 AM: Wake up\nAfternoon\n- 3:15 Review\nMorning\n- 7pm Dinner');
     expect(lists[0].tasks).toEqual([
       { title: 'Deep work', startMin: 540, durationMin: 150, done: false },
       { title: 'Call home', startMin: 1140, done: false },
       { title: 'Wake up', startMin: 390, done: false },
       { title: 'Review', startMin: 915, done: false, daypart: 'afternoon' },
+      { title: 'Dinner', startMin: 1140, done: false, daypart: 'evening' },
     ]);
   });
 });

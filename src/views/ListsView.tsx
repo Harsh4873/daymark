@@ -27,12 +27,37 @@ export function focusAddField(listId: string) {
   field?.focus({ preventScroll: true });
 }
 
+const PRIORITY_RANK = { high: 0, medium: 1, low: 2 } as const;
+type ListFilter = 'all' | 'due' | 'high';
+type ListSort = 'manual' | 'due' | 'priority';
+
+function sortTasksForView(items: Task[], sort: ListSort, settled: ReadonlySet<string>): Task[] {
+  if (sort === 'manual') return finishedLast(items, (task) => settled.has(task.id));
+  const sorted = [...items].sort((left, right) => {
+    if (sort === 'due') {
+      const aDue = left.due ?? '9999-99-99';
+      const bDue = right.due ?? '9999-99-99';
+      if (aDue !== bDue) return aDue.localeCompare(bDue);
+    } else {
+      const aRank = left.priority ? PRIORITY_RANK[left.priority] : 3;
+      const bRank = right.priority ? PRIORITY_RANK[right.priority] : 3;
+      if (aRank !== bRank) return aRank - bRank;
+    }
+    return left.order - right.order || left.id.localeCompare(right.id);
+  });
+  return finishedLast(sorted, (task) => settled.has(task.id));
+}
+
 export function ListsView({ lists }: { lists: Lists }) {
   const { state, todayKey } = lists;
   const { hideCompleted } = state.settings;
   const [query, setQuery] = useState('');
+  const [filter, setFilter] = useState<ListFilter>('all');
+  const [sort, setSort] = useState<ListSort>('manual');
   const twoColumns = useMediaQuery('(min-width: 1080px)');
   const needle = query.trim().toLowerCase();
+  const filtering = Boolean(needle) || filter !== 'all';
+  const dragEnabled = sort === 'manual' && filter === 'all';
 
   const { all, tasksByList, lost, archived } = useMemo(() => {
     const live = sortByOrder(liveLists(state));
@@ -66,16 +91,23 @@ export function ListsView({ lists }: { lists: Lists }) {
   });
 
   function isShown(task: Task) {
+    if (filter === 'due' && (settled.has(task.id) || !task.due)) return false;
+    if (filter === 'high' && (settled.has(task.id) || task.priority !== 'high')) return false;
     if (needle) return `${task.title}\n${task.notes}`.toLowerCase().includes(needle);
     return !hideCompleted || !settled.has(task.id);
   }
 
   const cards = all
     .map((list) => {
-      const tasks = finishedLast(tasksByList.get(list.id) ?? [], (task) => settled.has(task.id));
+      const tasks = sortTasksForView(tasksByList.get(list.id) ?? [], sort, settled);
       return { list, tasks, shown: tasks.filter(isShown) };
     })
-    .filter(({ list, shown }) => !needle || shown.length > 0 || list.title.toLowerCase().includes(needle));
+    .filter(({ list, shown }) => {
+      if (filter !== 'all') return shown.length > 0;
+      return !needle || shown.length > 0 || list.title.toLowerCase().includes(needle);
+    });
+  const shownLost = lost.filter(isShown);
+  const matchingCount = cards.reduce((sum, card) => sum + card.shown.length, 0) + shownLost.length;
   const columns = twoColumns && cards.length > 1 ? 2 : 1;
 
   return (
@@ -98,7 +130,38 @@ export function ListsView({ lists }: { lists: Lists }) {
             placeholder="Search tasks"
             aria-label="Search tasks"
             onChange={(event) => setQuery(event.target.value)}
+            onKeyDown={(event) => {
+              if (event.key === 'Escape' && query) {
+                event.preventDefault();
+                setQuery('');
+              }
+            }}
           />
+        </label>
+        <div className="filter-pills" role="group" aria-label="Filter tasks">
+          {([
+            ['all', 'All'],
+            ['due', 'With due date'],
+            ['high', 'High priority'],
+          ] as const).map(([id, label]) => (
+            <button
+              type="button"
+              key={id}
+              className={filter === id ? 'filter-pill is-active' : 'filter-pill'}
+              aria-pressed={filter === id}
+              onClick={() => setFilter(id)}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+        <label className="lists-sort">
+          <span>Sort</span>
+          <select value={sort} onChange={(event) => setSort(event.target.value as ListSort)}>
+            <option value="manual">Manual</option>
+            <option value="due">Due date</option>
+            <option value="priority">Priority</option>
+          </select>
         </label>
         <label className="lists-toggle">
           <input
@@ -110,12 +173,26 @@ export function ListsView({ lists }: { lists: Lists }) {
         </label>
       </div>
 
-      {lost.length > 0 && !needle && (
+      {filtering && (
+        <p className="lists-filter-status" role="status">
+          {matchingCount} {matchingCount === 1 ? 'task' : 'tasks'} shown
+          {filter !== 'all' || needle ? (
+            <>
+              {' · '}
+              <button type="button" className="quiet-link" onClick={() => { setQuery(''); setFilter('all'); }}>
+                Clear
+              </button>
+            </>
+          ) : null}
+        </p>
+      )}
+
+      {shownLost.length > 0 && (
         <section className="panel list-card lost-tasks" style={listStyle(undefined)}>
           <header className="list-head"><h2>Tasks without a list</h2></header>
           <p>Their list was deleted on another device. Open each one to pick a new list for it.</p>
           <ul className="task-rows">
-            {lost.map((task) => <TaskRow task={task} lists={lists} drag={drag} key={task.id} />)}
+            {shownLost.map((task) => <TaskRow task={task} lists={lists} drag={drag} dragEnabled={false} key={task.id} />)}
           </ul>
         </section>
       )}
@@ -130,7 +207,8 @@ export function ListsView({ lists }: { lists: Lists }) {
                   tasks={tasks}
                   shown={shown}
                   settled={settled}
-                  searching={Boolean(needle)}
+                  searching={filtering}
+                  dragEnabled={dragEnabled}
                   lists={lists}
                   drag={drag}
                   key={list.id}
@@ -140,7 +218,16 @@ export function ListsView({ lists }: { lists: Lists }) {
           ))}
         </div>
       ) : (
-        <EmptyState icon={<ListTodo aria-hidden="true" />} title="Nothing found" copy="No task or list matches that search." />
+        <EmptyState
+          icon={<ListTodo aria-hidden="true" />}
+          title="Nothing found"
+          copy={filter === 'due' ? 'No open tasks have a due date.' : filter === 'high' ? 'No open high-priority tasks.' : 'No task or list matches that search.'}
+          action={filtering ? (
+            <button type="button" className="button button-secondary" onClick={() => { setQuery(''); setFilter('all'); }}>
+              Show all tasks
+            </button>
+          ) : undefined}
+        />
       )}
 
       {archived.length > 0 && !needle && (
@@ -172,7 +259,7 @@ export function ListsView({ lists }: { lists: Lists }) {
   );
 }
 
-function ListCard({ list, tasks, shown, settled, searching, lists, drag }: {
+function ListCard({ list, tasks, shown, settled, searching, dragEnabled, lists, drag }: {
   list: TaskList;
   tasks: Task[];
   /** The tasks left after searching or hiding checked ones. */
@@ -180,6 +267,7 @@ function ListCard({ list, tasks, shown, settled, searching, lists, drag }: {
   /** The finished tasks, which sit below the open ones. */
   settled: ReadonlySet<string>;
   searching: boolean;
+  dragEnabled: boolean;
   lists: Lists;
   drag: TaskDrag;
 }) {
@@ -243,6 +331,7 @@ function ListCard({ list, tasks, shown, settled, searching, lists, drag }: {
               list={list}
               lists={lists}
               drag={drag}
+              dragEnabled={dragEnabled}
               isDropTarget={dropBefore === task.id}
               onEnter={searching ? undefined : () => addAfter(task)}
               onRemoved={() => focusTask(shownIds[index - 1])}
@@ -279,11 +368,12 @@ function ListCard({ list, tasks, shown, settled, searching, lists, drag }: {
   );
 }
 
-function TaskRow({ task, list, lists, drag, isDropTarget = false, onEnter, onRemoved, onPasteLines }: {
+function TaskRow({ task, list, lists, drag, dragEnabled = true, isDropTarget = false, onEnter, onRemoved, onPasteLines }: {
   task: Task;
   list?: TaskList;
   lists: Lists;
   drag: TaskDrag;
+  dragEnabled?: boolean;
   isDropTarget?: boolean;
   onEnter?: () => void;
   onRemoved?: () => void;
@@ -352,19 +442,21 @@ function TaskRow({ task, list, lists, drag, isDropTarget = false, onEnter, onRem
       data-drop-task={task.id}
       onPointerDown={(event) => {
         // A mouse selects text here. It drags by the handle.
-        if (event.pointerType !== 'mouse') drag.press(event, task.id);
+        if (dragEnabled && event.pointerType !== 'mouse') drag.press(event, task.id);
       }}
     >
-      <span
-        className="task-grip"
-        aria-hidden="true"
-        onPointerDown={(event) => {
-          event.stopPropagation();
-          drag.press(event, task.id, { fromGrip: true });
-        }}
-      >
-        <GripVertical />
-      </span>
+      {dragEnabled && (
+        <span
+          className="task-grip"
+          aria-hidden="true"
+          onPointerDown={(event) => {
+            event.stopPropagation();
+            drag.press(event, task.id, { fromGrip: true });
+          }}
+        >
+          <GripVertical />
+        </span>
+      )}
       <div
         className="task-copy"
         onClick={() => {
@@ -379,7 +471,7 @@ function TaskRow({ task, list, lists, drag, isDropTarget = false, onEnter, onRem
             rows={1}
             value={title}
             maxLength={MAX_TASK_TITLE}
-            aria-label="Task"
+            aria-label={title ? `Task: ${title}` : 'New task'}
             enterKeyHint="enter"
             onFocus={() => {
               titleBefore.current = task.title;

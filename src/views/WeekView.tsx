@@ -167,7 +167,7 @@ export function WeekView({ state, habits, date, setDate, openDay, openHabitDetai
               const { snapshot } = daySnapshots[index];
               const elapsed = !isAfterDate(day, new Date());
               return (
-                <div className={isTodayInMatrix(day) ? 'matrix-day is-today' : 'matrix-day'} key={day.toISOString()}>
+                <div className={isTodayInMatrix(day) ? 'matrix-day is-today' : 'matrix-day'} key={toDateKey(day)}>
                   <span>{day.toLocaleDateString('en-US', { weekday: 'short' })}</span>
                   <strong>{day.getDate()}</strong>
                   <small className="matrix-day-score">{elapsed && snapshot.scheduled > 0 ? `${Math.round(snapshot.score * 100)}%` : ''}</small>
@@ -198,7 +198,7 @@ export function WeekView({ state, habits, date, setDate, openDay, openHabitDetai
                       <button
                         type="button"
                         className={`matrix-cell level-${level}${off ? ' is-off' : ''}${mark.skipped ? ' is-skipped' : ''}`}
-                        key={day.toISOString()}
+                        key={toDateKey(day)}
                         onClick={() => openDay(day)}
                         disabled={future}
                         aria-label={mark.label}

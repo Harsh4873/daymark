@@ -480,6 +480,23 @@ export interface TrackerStore {
   clearLocalData: () => Promise<void>;
 }
 
+export function nextHabitOrder(habits: readonly Pick<Habit, 'order'>[]) {
+  return habits.reduce((highest, habit) => Math.max(highest, habit.order + 1), habits.length);
+}
+
+/** Ends an open pause on `today`, clamped so a backward clock jump can never make `end < start`. */
+export function closeHabitPauses(
+  pauses: Habit['pauses'],
+  archivedSince: string | undefined,
+  today: string,
+): NonNullable<Habit['pauses']> {
+  if (pauses?.length) {
+    return pauses.map((pause) => (pause.end ? pause : { ...pause, end: today < pause.start ? pause.start : today }));
+  }
+  if (!archivedSince) return [];
+  return [{ start: archivedSince, end: today < archivedSince ? archivedSince : today }];
+}
+
 export function useTrackerStore(): TrackerStore {
   const [state, setState] = useState<TrackerState | null>(null);
   const [storageMode, setStorageMode] = useState<StorageMode>('indexeddb');
@@ -649,7 +666,7 @@ export function useTrackerStore(): TrackerStore {
       const nextHabit: Habit = {
         ...habit,
         updatedAt: now,
-        order: existingIndex >= 0 ? current.habits[existingIndex].order : habits.length,
+        order: existingIndex >= 0 ? current.habits[existingIndex].order : nextHabitOrder(current.habits),
       };
       if (existingIndex >= 0) habits[existingIndex] = nextHabit;
       else habits.push(nextHabit);
@@ -666,7 +683,7 @@ export function useTrackerStore(): TrackerStore {
     const addedIds = new Set(newHabits.map((habit) => habit.id));
     commit((current) => {
       const known = new Set(current.habits.map((habit) => habit.id));
-      const start = current.habits.reduce((highest, habit) => Math.max(highest, habit.order + 1), current.habits.length);
+      const start = nextHabitOrder(current.habits);
       const added = newHabits
         .filter((habit) => !known.has(habit.id))
         .map((habit, index): Habit => ({ ...habit, createdAt: now, updatedAt: now, order: start + index }));
@@ -700,9 +717,7 @@ export function useTrackerStore(): TrackerStore {
         } else {
           const archivedSince = next.archivedAt;
           delete next.archivedAt;
-          next.pauses = next.pauses?.length
-            ? next.pauses.map((pause) => pause.end ? pause : { ...pause, end: today })
-            : archivedSince ? [{ start: archivedSince, end: today }] : [];
+          next.pauses = closeHabitPauses(next.pauses, archivedSince, today);
         }
         return next;
       }),

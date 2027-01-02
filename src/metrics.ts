@@ -483,3 +483,66 @@ export function reachedMilestone(streak: number) {
 export function nextMilestone(streak: number) {
   return STREAK_MILESTONES.find((milestone) => milestone > streak) ?? null;
 }
+
+export interface RecentComparison {
+  currentRatio: number;
+  previousRatio: number;
+  currentMet: number;
+  currentPeriods: number;
+  previousPeriods: number;
+  /** Percentage-point change from the previous window, or null when there is no earlier window. */
+  deltaPoints: number | null;
+}
+
+/**
+ * Compares the trailing `windowDays` period (ending on `endDate`) against the
+ * immediately preceding `windowDays` window, ignoring skipped and still-open
+ * periods.
+ */
+export function getHabitRecentComparison(
+  habit: Habit,
+  state: TrackerState,
+  endDate = new Date(),
+  windowDays = 30,
+): RecentComparison {
+  const end = minDate(endDate, new Date());
+  const currentStart = addDays(end, -(windowDays - 1));
+  const previousEnd = addDays(currentStart, -1);
+  const previousStart = addDays(previousEnd, -(windowDays - 1));
+  const actualPeriod = getPeriodBounds(habit.period, new Date(), state.profile.weekStartsOn);
+  const checkpoints = getHabitCheckpoints(habit, state, end);
+
+  const summarize = (from: Date, to: Date) => {
+    const fromKey = toDateKey(from);
+    const toKey = toDateKey(to);
+    const eligible = checkpoints
+      .filter((day) => {
+        const key = toDateKey(day);
+        return key >= fromKey && key <= toKey;
+      })
+      .map((day) => ({ day, outcome: getHabitPeriodProgress(habit, day, state) }))
+      .filter(({ day, outcome }) => {
+        if (outcome.skipped) return false;
+        const isOpen = isHabitActiveOn(habit, new Date()) && toDateKey(day) === toDateKey(actualPeriod.start);
+        return !(isOpen && !outcome.hasEntry);
+      });
+    const ratio = eligible.length
+      ? eligible.reduce((sum, item) => sum + item.outcome.ratio, 0) / eligible.length
+      : 0;
+    const met = eligible.filter((item) => item.outcome.complete).length;
+    return { ratio, met, periods: eligible.length };
+  };
+
+  const current = summarize(currentStart, end);
+  const previous = summarize(previousStart, previousEnd);
+  return {
+    currentRatio: current.ratio,
+    previousRatio: previous.ratio,
+    currentMet: current.met,
+    currentPeriods: current.periods,
+    previousPeriods: previous.periods,
+    deltaPoints: previous.periods > 0 && current.periods > 0
+      ? Math.round((current.ratio - previous.ratio) * 100)
+      : null,
+  };
+}

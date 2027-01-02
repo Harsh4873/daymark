@@ -73,8 +73,8 @@ export function PasteDialog({ initialText, listId, lists }: { initialText: strin
         <div className="paste-preview" role="status">
           {preview.taskCount > 0 && (
             <ul>
-              {preview.lists.map((list) => (
-                <li key={list.title}>
+              {preview.lists.map((list, index) => (
+                <li key={`${list.title}-${index}`}>
                   <strong>{list.title}</strong>
                   <span>{describeTimes(list)}{known.has(list.title.toLowerCase()) ? '' : ', new list'}</span>
                 </li>

@@ -1,5 +1,5 @@
 /*
- * Opens Daymark without a connection, from the first visit on.
+ * Opens Daymark without a connection, from the first visit on. (v2)
  * A page load asks the network first, so a new version shows the next time the app is opened online. The saved copy
  * answers when there is no connection, or when the network takes longer than three seconds.
  */
@@ -85,8 +85,14 @@ self.addEventListener('fetch', (event) => {
     // Only the app itself is saved. Help and any other page needs the network.
     if (url.pathname !== APP) return;
     const saved = () => caches.match(APP);
-    const fresh = fetch(request);
-    event.waitUntil(fresh.then((response) => (response.ok ? save(response.clone()) : undefined)).catch(() => undefined));
+    const fresh = fetch(request).then((response) => {
+      // Clone synchronously before respondWith can consume the response body.
+      if (response.ok) {
+        const copy = response.clone();
+        event.waitUntil(save(copy).catch(() => undefined));
+      }
+      return response;
+    });
     const slow = new Promise((resolve) => { setTimeout(resolve, WAIT_MS); }).then(saved).then((hit) => hit ?? fresh);
     event.respondWith(Promise.race([fresh.catch(async () => (await saved()) ?? Response.error()), slow.catch(() => Response.error())]));
     return;

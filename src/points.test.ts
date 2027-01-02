@@ -4,6 +4,7 @@ import { INBOX_ID, type ListsState } from './lists/model';
 import { createInitialState, type Habit, type TrackerState } from './model';
 import {
   computeMomentum,
+  countdownToMidnight,
   levelFromXp,
   liveCombo,
   mergeSlateCarryOver,
@@ -155,6 +156,12 @@ describe('levels and combos', () => {
     expect(taskPointValue({ durationMin: 90 })).toBe(30);
     expect(taskPointValue({ priority: 'medium' })).toBe(15);
     expect(taskPointValue({})).toBe(10);
+  });
+
+  it('formats exact hours left today without zero minutes', () => {
+    expect(countdownToMidnight(new Date(2026, 11, 10, 22, 0))).toBe('2 hr left today');
+    expect(countdownToMidnight(new Date(2026, 11, 10, 22, 15))).toBe('1 hr 45 min left today');
+    expect(countdownToMidnight(new Date(2026, 11, 10, 23, 30))).toBe('30 min left today');
   });
 });
 

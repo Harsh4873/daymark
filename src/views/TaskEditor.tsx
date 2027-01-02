@@ -114,8 +114,10 @@ export function TaskEditor({ task, lists }: { task: Task; lists: Lists }) {
               type="button"
               className="button button-secondary"
               onClick={() => {
+                const startMin = fromTimeInput(start);
+                const durationMin = startMin === undefined && task.startMin !== undefined ? undefined : task.durationMin;
                 save();
-                lists.startTimer({ ...task, title });
+                lists.startTimer({ ...task, title: title.trim() || task.title, durationMin });
               }}
             >
               <Timer aria-hidden="true" /> Start a {minutes}-minute timer

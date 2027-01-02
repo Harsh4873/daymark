@@ -1,6 +1,5 @@
 import { Pause, Play, SkipForward, X } from 'lucide-react';
 import { useEffect, type CSSProperties } from 'react';
-import { liveTasks } from '../lists/model';
 import { PHASE_LABELS, formatRemaining } from '../lists/timer';
 import type { Lists } from '../lists/useLists';
 import { ListEditor } from './ListEditor';
@@ -14,8 +13,8 @@ export function ListsTray({ lists }: { lists: Lists }) {
   const { toast, dismissToast } = lists;
   if (!timer && !toast) return null;
 
-  const task = timer && liveTasks(lists.state).find((item) => item.id === timer.taskId);
-  const used = timer ? 1 - remaining / timer.durationMs : 0;
+  const task = timer && lists.state.tasks.find((item) => item.id === timer.taskId && !item.deleted);
+  const used = timer && timer.durationMs > 0 ? Math.max(0, Math.min(1, 1 - remaining / timer.durationMs)) : 0;
 
   return (
     <div className="tray">

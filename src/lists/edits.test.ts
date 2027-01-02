@@ -130,6 +130,10 @@ describe('tasks', () => {
     const cleared = updateTask(moved, LATER, 'a', { due: undefined });
     expect('due' in (find(cleared, 'a') ?? {})).toBe(false);
     expect(updateTask(cleared, LATER, 'a', { title: 'Changed' })).toBe(cleared);
+
+    const invalidMove = updateTask(cleared, LATER, 'a', { sectionId: 'missing' });
+    expect(find(invalidMove, 'a')?.sectionId).toBe('work');
+    expect(invalidMove).toBe(cleared);
   });
 
   it('records when a task was checked, and forgets it when unchecked', () => {
@@ -181,6 +185,9 @@ describe('pasted lists', () => {
 
     const state = three();
     expect(importLists(state, LATER, [{ title: 'Inbox', tasks: [{ title: 'a' }] }], { skipDuplicates: true }).state).toBe(state);
+
+    const archived = { ...state, tasks: state.tasks.map((item) => (item.id === 'a' ? { ...item, archivedAt: NOW } : item)) };
+    expect(importLists(archived, LATER, [{ title: 'Inbox', tasks: [{ title: 'a' }] }], { skipDuplicates: true }).taskIds).toHaveLength(1);
   });
 
   it('undoes a paste, but keeps a new list that got something else since', () => {
@@ -208,6 +215,10 @@ describe('replacing everything', () => {
     const undone = replaceLists(after, LATER, before);
     expect(liveLists(undone).map((item) => item.id)).toEqual([INBOX_ID, 'work']);
     expect(liveTasks(undone).map((item) => item.title)).toEqual(['a', 'b', 'c']);
+
+    const withOldTombstone = lists([inbox], [task('gone', { deleted: true, updatedAt: NOW })]);
+    const replaced = replaceLists(withOldTombstone, LATER, lists([inbox], []));
+    expect(find(replaced, 'gone')?.updatedAt).toBe(NOW);
   });
 });
 
